@@ -35,6 +35,17 @@ struct ThemeSpecTests {
         #expect(UIFont(name: s.legendFontName, size: 12) != nil)
     }
 
+    @Test func arcadeValues() {
+        let s = ThemeSpec.spec(.arcade)
+        #expect(s.number == 4)
+        #expect(s.name == "Arcade")
+        #expect(!s.isFree)
+        #expect(s.assetPrefix == "ar")
+        #expect(s.mechanism == .panel)
+        #expect(!s.hasTopMechanism)
+        #expect(!s.hasBell)
+    }
+
     @Test func catalogueNumbersUnique() {
         let n = ThemeSpec.all.map(\.number)
         #expect(Set(n).count == n.count)

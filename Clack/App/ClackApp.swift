@@ -16,6 +16,8 @@ struct ClackApp: App {
         if let d = args.string(forKey: MechanicalDetail.debugKey) { SetupStatus.shared?.set(d, forKey: MechanicalDetail.debugKey) }
         // -clackCRDetailOff window,bell: switch Cash Register details off ("" turns all back on)
         if let off = args.string(forKey: "clackCRDetailOff") { SetupStatus.shared?.set(off, forKey: CashRegisterDetail.offKey) }
+        // -clackArcadeOff plexi,bolts (or "" for everything on): arcade detail flags
+        if let off = args.string(forKey: "clackArcadeOff") { ArcadeDetail.setOff(off) }
         NSLog("CLACKDEBUG strikes typewriter lifetime=%d mechanical lifetime=%d",
               ClackStore.shared.lifetimeStrikes(.typewriter), ClackStore.shared.lifetimeStrikes(.mechanical))
         #endif

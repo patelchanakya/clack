@@ -98,6 +98,7 @@ struct SpecimenDetail: View {
         case .typewriter: return "A 1960s portable,\nstruck for real."
         case .mechanical: return "A 1985 desk keyboard,\ncream caps and all."
         case .cashRegister: return "A brass shop register,\nbell and all."
+        case .arcade: return "An after-school control panel,\nbuttons and all."
         }
     }
 
@@ -106,6 +107,7 @@ struct SpecimenDetail: View {
         switch id {
         case .typewriter: return [L("12345"), L("clack"), [.shift, .space(units: 2.6), .delete]]
         case .mechanical, .cashRegister: return [L("12345"), L("clack"), [.shift, .space(units: 2.4), .delete]]
+        case .arcade: return [L("12345"), L("clack"), [.shift, .space(units: 2.6), .delete]]
         }
     }
 }

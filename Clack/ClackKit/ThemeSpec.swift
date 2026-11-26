@@ -7,7 +7,7 @@ public enum Brand {
 }
 
 public enum ThemeID: String, CaseIterable, Codable, Sendable {
-    case typewriter, mechanical, cashRegister
+    case typewriter, mechanical, cashRegister, arcade
 }
 
 /// What stands behind the keys.
@@ -15,6 +15,8 @@ public enum Mechanism: Sendable {
     case typebars, plate
     /// Cash register: display window with flags, key-bank rails, plunger stems, bell and crank.
     case register
+    /// Arcade control panel deck (ArcadePanel.swift).
+    case panel
 }
 
 public enum KeyCapStyle: Sendable { case round, square }
@@ -43,7 +45,7 @@ public struct ThemeSpec: Sendable {
     public let placard: [PlacardRow]
 
     /// Room above the first row for a mechanism (typebars, a register's display window).
-    public var hasTopMechanism: Bool { mechanism != .plate }
+    public var hasTopMechanism: Bool { mechanism == .typebars || mechanism == .register }
 
     /// Margin bell at column 60. Only typewriters have one.
     public var hasBell: Bool { mechanism == .typebars }
@@ -70,6 +72,12 @@ public struct ThemeSpec: Sendable {
                              legendFontName: "Superclarendon-Regular", paperFontName: "Baskerville",
                              placard: [PlacardRow(label: "Sound", value: "Ratchet keys, drawer bell"),
                                        PlacardRow(label: "Body", value: "Cast brass, c. 1905")])
+        case .arcade:
+            return ThemeSpec(id: .arcade, number: 4, name: "Arcade", isFree: false, assetPrefix: "ar",
+                             keyShape: .round, mechanism: .panel,
+                             legendFontName: "AvenirNextCondensed-Heavy", paperFontName: "Menlo-Bold",
+                             placard: [PlacardRow(label: "Sound", value: "Recorded arcade microswitches"),
+                                       PlacardRow(label: "Buttons", value: "Lit from inside, c. 1989")])
         }
     }
 

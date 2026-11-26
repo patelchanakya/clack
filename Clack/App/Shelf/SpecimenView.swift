@@ -58,7 +58,7 @@ struct SpecimenView: UIViewRepresentable {
         switch theme {
         case .typewriter:
             return [L("qwertyuiop"), L("asdfghjkl"), L("zxcvbnm") + [.delete]]
-        case .mechanical, .cashRegister:
+        case .mechanical, .cashRegister, .arcade:
             return [L("qwertyuiop"), L("asdfghjkl"), [.shift] + L("zxcvbnm") + [.delete]]
         }
     }

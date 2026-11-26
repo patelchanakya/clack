@@ -24,6 +24,7 @@ public final class KeyRenderer {
         return r
     }
 
+    /// Source pixels per Blender unit (arcade and register sources are rendered smaller: see their design notes).
     private(set) var ppu: CGFloat
     /// Units of shadow (and, for the register, stem) room around each key face.
     private(set) var insets: UIEdgeInsets
@@ -37,9 +38,17 @@ public final class KeyRenderer {
     let legendCenterY: CGFloat
     let legendScale: CGFloat
 
-    /// Image name (without _up/_down) for a key's cap.
-    func capAsset(for key: KeySpec) -> String {
+    /// Image name (without _up/_down) for a key's cap. `row` is the key's row on its page.
+    func capAsset(for key: KeySpec, row: Int = 0) -> String {
         switch theme {
+        case .arcade:
+            switch key.kind {
+            case .char: return ["ar_blue", "ar_yellow", "ar_green"][min(max(row, 0), 2)]
+            case .delete: return "ar_red"
+            case .space: return "ar_bar"
+            case .ret: return "ar_start"
+            default: return "ar_white"
+            }
         case .typewriter:
             return key.kind == .delete ? "key_round_red" : "key_round_black"
         case .mechanical:
@@ -62,11 +71,27 @@ public final class KeyRenderer {
         }
     }
 
-    /// Legend ink for a key: dark on ivory, ivory on red and black enamel.
-    func legendColor(for key: KeySpec) -> UIColor {
-        guard theme == .cashRegister else { return legend }
-        let cap = capAsset(for: key)
-        return cap == "cr_key_ivory" || cap == "cr_key_aged" ? legend : UIColor(red: 0.93, green: 0.89, blue: 0.78, alpha: 1)
+    /// Glint image (without _up/_down_glint) for a cap: arcade caps of one shape share theirs.
+    func glintAsset(_ cap: String) -> String {
+        ["ar_blue", "ar_yellow", "ar_green"].contains(cap) ? "ar_cc" : cap
+    }
+
+    /// LED light-only image (without _up/_down) for a cap, if it has a lamp inside.
+    func ledAsset(_ cap: String) -> String? {
+        guard theme == .arcade else { return nil }
+        return ["ar_white", "ar_red"].contains(cap) ? "ar_led_cv" : "ar_led_cc"
+    }
+
+    /// Colour the LED takes through the cap's plastic.
+    func ledTint(_ cap: String) -> UIColor {
+        switch cap {
+        case "ar_blue": return UIColor(red: 0.25, green: 0.55, blue: 1, alpha: 1)
+        case "ar_yellow": return UIColor(red: 1, green: 0.84, blue: 0.2, alpha: 1)
+        case "ar_green": return UIColor(red: 0.25, green: 1, blue: 0.45, alpha: 1)
+        case "ar_red": return UIColor(red: 1, green: 0.2, blue: 0.12, alpha: 1)
+        case "ar_start": return UIColor(red: 1, green: 0.55, blue: 0.08, alpha: 1)
+        default: return UIColor(red: 1, green: 0.97, blue: 0.9, alpha: 1)
+        }
     }
 
     private static func assetNames(_ id: ThemeID) -> [String] {
@@ -75,6 +100,11 @@ public final class KeyRenderer {
         case .typewriter: caps = ["key_round_black", "key_round_red"]
         case .mechanical: caps = ["key_sq_cream", "key_sq_grey", "key_sq_orange"]
         case .cashRegister: caps = ["cr_key_ivory", "cr_key_aged", "cr_key_red", "cr_key_black"]
+        case .arcade:
+            let c = ["ar_blue", "ar_yellow", "ar_green", "ar_white", "ar_red", "ar_bar", "ar_start"]
+            let g = ["ar_cc", "ar_white", "ar_red", "ar_bar", "ar_start", "ar_led_cc", "ar_led_cv"]
+            return ["up", "down"].flatMap { s in c.map { "\($0)_\(s)" } + g.map { $0.hasPrefix("ar_led") ? "\($0)_\(s)" : "\($0)_\(s)_glint" } }
+                + ["ar_switch_up", "ar_switch_down"]
         }
         // Mechanical caps are one rest render each: the press moves them (MechanicalRig)
         let states = id == .mechanical ? ["up"] : ["up", "down"]
@@ -82,7 +112,7 @@ public final class KeyRenderer {
         switch ThemeSpec.spec(id).mechanism {
         case .typebars: names.append("typebar")
         case .register: names += RegisterParts.names
-        case .plate: break
+        case .plate, .panel: break
         }
         return names
     }
@@ -118,6 +148,8 @@ public final class KeyRenderer {
 
     struct KeyImages {
         let up: UIImage, down: UIImage, glintUp: UIImage, glintDown: UIImage
+        /// LED light inside the cap (tinted), for themes with lit keys.
+        var litUp: UIImage? = nil, litDown: UIImage? = nil
     }
 
     private var keyCache: [String: KeyImages] = [:]
@@ -149,10 +181,15 @@ public final class KeyRenderer {
         }
         self.theme = theme
         sources = s
-        ppu = 120
+        ppu = theme == .arcade ? 64 : 120
         insets = UIEdgeInsets(top: 0.8, left: 0.8, bottom: 0.8, right: 0.8)
-        pressDrop = 0.044
+        // arcade: the plunger drops 0.2 units into its bezel, seen through a 16 degree tilt
+        pressDrop = theme == .arcade ? 0.055 : 0.044
         switch theme {
+        case .arcade:
+            legend = UIColor(red: 0.08, green: 0.07, blue: 0.1, alpha: 1)
+            legendCenterY = 0.44
+            legendScale = 0.74
         case .typewriter:
             legend = UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
             legendCenterY = 0.48
@@ -189,9 +226,9 @@ public final class KeyRenderer {
 
     /// All four images for a key at this size. Pills use the same images made
     /// resizable: a circle stretched through its centre column is a capsule.
-    func keyImages(for spec: KeySpec, unit: CGFloat, screenScale: CGFloat) -> KeyImages {
+    func keyImages(for spec: KeySpec, row: Int = 0, unit: CGFloat, screenScale: CGFloat) -> KeyImages {
         let shape = spec.shape
-        let c = capAsset(for: spec)
+        let c = capAsset(for: spec, row: row)
         let key = "\(shape)-\(c)-\(Int((unit * 1000).rounded()))-\(screenScale)"
         if let k = keyCache[key] { return k }
         func img(_ name: String) -> UIImage {
@@ -203,11 +240,65 @@ public final class KeyRenderer {
             let right = i.size.width - left - 1 / i.scale
             return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: left, bottom: 0, right: right), resizingMode: .stretch)
         }
-        let up = img("\(c)_up"), glintUp = img("\(c)_up_glint")
-        let k = KeyImages(up: up, down: sources["\(c)_down"] != nil ? img("\(c)_down") : up,
-                          glintUp: glintUp, glintDown: sources["\(c)_down_glint"] != nil ? img("\(c)_down_glint") : glintUp)
+        let g = glintAsset(c)
+        let up = img("\(c)_up"), glintUp = img("\(g)_up_glint")
+        var k = KeyImages(up: up, down: sources["\(c)_down"] != nil ? img("\(c)_down") : up,
+                          glintUp: glintUp, glintDown: sources["\(g)_down_glint"] != nil ? img("\(g)_down_glint") : glintUp)
+        if let led = ledAsset(c) {
+            k.litUp = tinted(img("\(led)_up"), ledTint(c))
+            k.litDown = tinted(img("\(led)_down"), ledTint(c))
+        }
         keyCache[key] = k
         return k
+    }
+
+    private var spriteCache: [String: UIImage] = [:]
+
+    /// A theme sprite (rendered at `ppu`) at this unit size. Sources not kept by the renderer
+    /// (decorations drawn once per layout) are decoded, resampled and dropped.
+    func sprite(_ name: String, unit: CGFloat, screenScale: CGFloat) -> UIImage? {
+        let key = "\(name)-\(Int((unit * 1000).rounded()))-\(screenScale)"
+        if let i = spriteCache[key] { return i }
+        var cg = sources[name]
+        if cg == nil, let url = Bundle.clackKit.url(forResource: name, withExtension: "png"),
+           let src = CGImageSourceCreateWithURL(url as CFURL, nil) {
+            cg = CGImageSourceCreateImageAtIndex(src, 0, nil)
+        }
+        guard let cg else { return nil }
+        let i = resample(cg, unit: unit, screenScale: screenScale)
+        spriteCache[key] = i
+        return i
+    }
+
+    /// A light-only image coloured by the plastic it shines through, with a paler hot core.
+    private func tinted(_ i: UIImage, _ tint: UIColor) -> UIImage {
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = i.scale
+        let out = UIGraphicsImageRenderer(size: i.size, format: fmt).image { ctx in
+            let r = CGRect(origin: .zero, size: i.size)
+            i.draw(in: r)
+            tint.setFill()
+            ctx.fill(r, blendMode: .sourceAtop)
+            i.draw(in: r, blendMode: .normal, alpha: 0.35)
+        }
+        return out.resizableImage(withCapInsets: i.capInsets, resizingMode: .stretch)
+    }
+
+    /// Legend ink for a cap. Arcade: white on the darker plastics, near-black on the light
+    /// ones. Register: dark on ivory, ivory on red and black enamel.
+    func legendColor(for spec: KeySpec, row: Int = 0) -> UIColor {
+        switch theme {
+        case .arcade:
+            switch capAsset(for: spec, row: row) {
+            case "ar_blue", "ar_red": return UIColor(white: 0.98, alpha: 1)
+            default: return legend
+            }
+        case .cashRegister:
+            let cap = capAsset(for: spec, row: row)
+            return cap == "cr_key_ivory" || cap == "cr_key_aged" ? legend : UIColor(red: 0.93, green: 0.89, blue: 0.78, alpha: 1)
+        case .typewriter, .mechanical:
+            return legend
+        }
     }
 
     func typebarImage(height: CGFloat, screenScale: CGFloat, lift: CGFloat) -> UIImage {
@@ -232,15 +323,19 @@ public final class KeyRenderer {
 
     /// Legend glyph (text or SF Symbol) in key-legend colour with the inlay shadow
     /// baked in, so no layer shadows (and no offscreen passes) are needed.
-    func legendImage(text: String?, symbol: String?, pointSize: CGFloat, font: UIFont, color: UIColor? = nil,
-                     screenScale: CGFloat) -> UIImage? {
+    func legendImage(text: String?, symbol: String?, pointSize: CGFloat, font: UIFont, screenScale: CGFloat,
+                     color: UIColor? = nil) -> UIImage? {
         let legend = color ?? self.legend
-        let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(legend.description)|\(screenScale)"
+        let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(screenScale)|\(legend.description)"
         if let i = legendCache[key] { return i }
         let shadow = NSShadow()
-        // typewriter: legend inlaid under glass; mechanical: printed ink with a faint lip of light
+        // typewriter: legend inlaid under glass; mechanical/arcade: printed ink with a faint lip
+        // of light (dark lip under white ink)
         let printed = theme != .typewriter
-        shadow.shadowColor = printed ? UIColor.white.withAlphaComponent(0.35) : UIColor.black.withAlphaComponent(0.9)
+        var white: CGFloat = 0
+        legend.getWhite(&white, alpha: nil)
+        let lip = white > 0.5 ? UIColor.black.withAlphaComponent(0.4) : UIColor.white.withAlphaComponent(0.35)
+        shadow.shadowColor = printed ? lip : UIColor.black.withAlphaComponent(0.9)
         shadow.shadowOffset = CGSize(width: 0, height: printed ? 0.5 : 0.8)
         shadow.shadowBlurRadius = printed ? 0.3 : 1.0
         var glyph: UIImage?
@@ -269,7 +364,7 @@ public final class KeyRenderer {
                 attr?.draw(at: CGPoint(x: pad, y: pad))
             }
         }
-        if printed { img = MechanicalParts.dyeSublimated(img) }
+        if theme == .mechanical { img = MechanicalParts.dyeSublimated(img) }
         legendCache[key] = img
         return img
     }
