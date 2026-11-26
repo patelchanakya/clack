@@ -21,5 +21,10 @@ struct ThemeSpecTests {
         #expect(s.mechanism == .plate)
     }
 
+    @Test func bell() {
+        #expect(ThemeSpec.spec(.typewriter).hasBell)
+        #expect(!ThemeSpec.spec(.mechanical).hasBell)
+    }
+
     @Test func brandName() { #expect(Brand.name == "Clack") }
 }

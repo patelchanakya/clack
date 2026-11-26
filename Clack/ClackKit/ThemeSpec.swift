@@ -38,6 +38,9 @@ public struct ThemeSpec: Sendable {
     public let paperFontName: String
     public let placard: [PlacardRow]
 
+    /// Margin bell at column 60. Only typewriters have one.
+    public var hasBell: Bool { mechanism == .typebars }
+
     public var catalogueNumber: String { String(format: "No. %02d", number) }
 
     public static func spec(_ id: ThemeID) -> ThemeSpec {

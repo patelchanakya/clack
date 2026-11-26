@@ -42,12 +42,12 @@ final class KeyView: UIView {
         frame = face.insetBy(dx: -m, dy: -m)
         imageView.frame = bounds
         glintView.frame = bounds
-        guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48); return }
+        guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY); return }
         images = renderer.keyImages(for: spec, unit: unit, screenScale: screenScale)
         legendKey = ""   // size changed: re-render legend on next setLegend
         applyImages()
         legendView.bounds = CGRect(x: 0, y: 0, width: face.width, height: face.height)
-        legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48)
+        legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY)
     }
 
     /// New theme: forget cached images so the next layout and legend pass redraw.
@@ -66,7 +66,7 @@ final class KeyView: UIView {
         accessibilityLabel = text ?? Self.spokenName(symbolName) ?? (spec.kind == .space ? "space" : nil)
         let d = faceFrame.height
         let pill = spec.width > 1.05
-        let size = symbolName != nil ? d * 0.42 : (pill ? d * 0.34 : d * 0.5)
+        let size = (symbolName != nil ? d * 0.42 : (pill ? d * 0.34 : d * 0.5)) * renderer.legendScale
         legendView.image = renderer.legendImage(text: text, symbol: symbolName, pointSize: size,
                                                               font: Self.legendFont(size: size), screenScale: screenScale)
     }
@@ -293,14 +293,37 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
 
     private struct Metrics { let side, cell, d, pitch, firstRowY, barHeight: CGFloat }
 
-    private static func metrics(width w: CGFloat) -> Metrics {
-        let side: CGFloat = 3
-        let cell = (w - 2 * side) / KeyboardLayout.columns
+    private var hasTypebars: Bool { ThemeSpec.spec(renderer.theme).mechanism == .typebars }
+
+    private var style: KeyCapStyle { ThemeSpec.spec(renderer.theme).keyShape }
+
+    /// Key face size. Round caps are as wide as they are tall (pills grow sideways);
+    /// square caps fill a little more of the cell, like a real keyboard's 1u pitch.
+    /// Every key leaves the same gap to its neighbour whatever its width.
+    static func faceSize(widthUnits: CGFloat, cell: CGFloat, style: KeyCapStyle) -> CGSize {
+        let d = cell * 0.86
+        let gap = style == .square ? cell * 0.08 : cell - d
+        return CGSize(width: widthUnits * cell - gap, height: d)
+    }
+
+    /// Row placement. Typebar themes keep room above the keys for the bars; others
+    /// spread their rows over the panel, bottom row in the same place either way.
+    static func rowMetrics(width w: CGFloat, typebars: Bool) -> (pitch: CGFloat, firstRowY: CGFloat) {
+        let cell = (w - 6) / KeyboardLayout.columns
         let d = cell * 0.86
         let h = height(forWidth: w)
         let bottomPad: CGFloat = 10
-        let pitch = min(d * 1.24, (h - bottomPad - d / 2 - 6 - d * 1.3) / 3)
-        let firstRowY = h - bottomPad - d / 2 - 3 * pitch
+        let pitch = typebars
+            ? min(d * 1.24, (h - bottomPad - d / 2 - 6 - d * 1.3) / 3)
+            : min(d * 1.45, (h - bottomPad - d - 14) / 3)
+        return (pitch, h - bottomPad - d / 2 - 3 * pitch)
+    }
+
+    private static func metrics(width w: CGFloat, typebars: Bool) -> Metrics {
+        let side: CGFloat = 3
+        let cell = (w - 2 * side) / KeyboardLayout.columns
+        let d = cell * 0.86
+        let (pitch, firstRowY) = rowMetrics(width: w, typebars: typebars)
         return Metrics(side: side, cell: cell, d: d, pitch: pitch, firstRowY: firstRowY, barHeight: firstRowY - 6)
     }
 
@@ -338,7 +361,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         for (p, v) in pages { v.keys.forEach { $0.isHidden = p != page } }
         rows = pages[page]?.rows ?? []
         keys = pages[page]?.keys ?? []
-        plate.levers = levers(for: keys, rows: rows)
+        plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
         CATransaction.commit()
     }
 
@@ -351,7 +374,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
     }
 
-    private var metrics: Metrics { Self.metrics(width: bounds.width) }
+    private var metrics: Metrics { Self.metrics(width: bounds.width, typebars: hasTypebars) }
 
     private func levers(for keys: [KeyView], rows: [[KeySpec]]) -> [(x: CGFloat, from: CGFloat, to: CGFloat)] {
         guard bounds.width > 0 else { return [] }
@@ -406,8 +429,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
                 for (c, spec) in row.enumerated() {
                     let k = pg.keys[idx]; idx += 1
                     let cellW = spec.width * m.cell
-                    let faceW = cellW - (m.cell - m.d)
-                    let face = CGRect(x: x + (cellW - faceW) / 2, y: cy - m.d / 2, width: faceW, height: m.d)
+                    let fs = Self.faceSize(widthUnits: spec.width, cell: m.cell, style: style)
+                    let face = CGRect(x: x + (cellW - fs.width) / 2, y: cy - fs.height / 2, width: fs.width, height: fs.height)
                     k.layout(face: face, unit: unit, screenScale: scale)
                     let hx0 = c == 0 ? 0 : x
                     let hx1 = c == row.count - 1 ? W : x + cellW
@@ -416,7 +439,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
                 }
             }
         }
-        plate.levers = levers(for: keys, rows: rows)
+        plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
+        bars.forEach { $0.isHidden = !hasTypebars }
         // visible page now; the other pages right after this frame, so a page
         // switch never renders text and the keyboard's first frame stays fast
         refreshLegends()
@@ -432,7 +456,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     // MARK: typebar strike
 
     func strikeTypebar(for key: KeyView) {
-        guard case .char = key.spec.kind, bounds.width > 0 else { return }
+        guard case .char = key.spec.kind, bounds.width > 0, hasTypebars else { return }
         let W = bounds.width
         let rowIndex = Int(((key.faceFrame.midY - metrics.firstRowY) / metrics.pitch).rounded())
         var t = (key.leverX - W * 0.07) / (W * 0.86)

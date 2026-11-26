@@ -31,6 +31,10 @@ public final class KeyRenderer {
     private let sources: [String: CGImage]
 
     let legend: UIColor
+    /// Where the legend sits on the face (fraction of face height from the top) and how
+    /// big it is. Tall sculpted caps have a smaller top that sits higher than the face centre.
+    let legendCenterY: CGFloat
+    let legendScale: CGFloat
 
     /// Image name (without _up/_down) for a key's cap.
     func capAsset(for key: KeySpec) -> String {
@@ -107,9 +111,16 @@ public final class KeyRenderer {
         }
         self.theme = theme
         sources = s
-        legend = theme == .typewriter
-            ? UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
-            : UIColor(red: 0.2, green: 0.19, blue: 0.17, alpha: 1)
+        switch theme {
+        case .typewriter:
+            legend = UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
+            legendCenterY = 0.48
+            legendScale = 1
+        case .mechanical:
+            legend = UIColor(red: 0.22, green: 0.2, blue: 0.17, alpha: 1)
+            legendCenterY = 0.4
+            legendScale = 0.82
+        }
     }
 
     /// Resample a source to exactly the pixels it will occupy on screen, decoded.
@@ -136,7 +147,8 @@ public final class KeyRenderer {
         if let k = keyCache[key] { return k }
         func img(_ name: String) -> UIImage {
             let i = resample(sources[name]!, unit: unit, screenScale: screenScale)
-            guard shape == .pill else { return i }
+            // pills, and every square cap, stretch through their uniform centre column
+            guard shape == .pill || ThemeSpec.spec(theme).keyShape == .square else { return i }
             let half = (i.size.width - 1 / i.scale) / 2
             return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: half, bottom: 0, right: half), resizingMode: .stretch)
         }
@@ -172,9 +184,11 @@ public final class KeyRenderer {
         let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(screenScale)"
         if let i = legendCache[key] { return i }
         let shadow = NSShadow()
-        shadow.shadowColor = UIColor.black.withAlphaComponent(0.9)
-        shadow.shadowOffset = CGSize(width: 0, height: 0.8)
-        shadow.shadowBlurRadius = 1.0
+        // typewriter: legend inlaid under glass; mechanical: printed ink with a faint lip of light
+        let printed = theme == .mechanical
+        shadow.shadowColor = printed ? UIColor.white.withAlphaComponent(0.35) : UIColor.black.withAlphaComponent(0.9)
+        shadow.shadowOffset = CGSize(width: 0, height: printed ? 0.5 : 0.8)
+        shadow.shadowBlurRadius = printed ? 0.3 : 1.0
         var glyph: UIImage?
         var size: CGSize = .zero
         var attr: NSAttributedString?
@@ -195,7 +209,7 @@ public final class KeyRenderer {
         let img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
             if let glyph {
                 ctx.cgContext.setShadow(offset: shadow.shadowOffset, blur: shadow.shadowBlurRadius,
-                                        color: UIColor.black.withAlphaComponent(0.9).cgColor)
+                                        color: (shadow.shadowColor as? UIColor ?? .black).cgColor)
                 glyph.draw(at: CGPoint(x: pad, y: pad))
             } else {
                 attr?.draw(at: CGPoint(x: pad, y: pad))

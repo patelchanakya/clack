@@ -250,7 +250,7 @@ public final class KeyboardEngine: KeyboardViewDelegate {
     private func advanceColumn() {
         lastOwnEdit = CACurrentMediaTime()
         column += 1
-        if bellArmed, column >= bellColumn {
+        if bellArmed, column >= bellColumn, ThemeSpec.spec(theme).hasBell {
             bellArmed = false
             #if CLACK_PERF
             NSLog("CLACKPERF bell at column %d", column)
