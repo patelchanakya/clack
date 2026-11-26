@@ -10,3 +10,4 @@ __pycache__/
 .DS_Store
 .superpowers/
 assets-src/mechanical/out/
+assets-src/shelf/out/
