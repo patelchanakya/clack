@@ -51,4 +51,22 @@ struct ArcadeTests {
         fresh.layoutIfNeeded()
         #expect(v.subviews.count == fresh.subviews.count)
     }
+
+    /// The deck has no hard bottom edge: it is solid mid-keyboard and clear on its last row,
+    /// so it dissolves into iOS's globe/mic strip in light and dark mode.
+    @Test func deckFadesAtBottom() {
+        let size = CGSize(width: 402, height: 225)
+        let img = ArcadePanel.drawDeck(size: size, scale: 1, unit: 20, firstRowTop: 30, detail: .all, bolt: nil)
+        func alpha(_ x: Int, _ y: Int) -> CGFloat {
+            var px = [UInt8](repeating: 0, count: 4)
+            let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            ctx.draw(img.cgImage!, in: CGRect(x: -x, y: -(img.cgImage!.height - 1 - y), width: img.cgImage!.width, height: img.cgImage!.height))
+            return CGFloat(px[3]) / 255
+        }
+        #expect(alpha(200, 110) > 0.95)
+        #expect(alpha(200, 224) < 0.1)
+        #expect(alpha(4, 224) < 0.1)       // the side molding fades too
+    }
 }

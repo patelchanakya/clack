@@ -592,8 +592,10 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     public override func layoutSubviews() {
         super.layoutSubviews()
         if plate.frame != bounds { plate.frame = bounds }   // height can change without width
-        // laid out at the real width before the first frame, so the panel never shows empty
-        guard bounds.width != lastSize.width || lastSize == .zero, bounds.width > 0 else { return }
+        // laid out at the real width before the first frame, so the panel never shows empty.
+        // Height counts too: iOS first sizes the keyboard at screen height, then at its own,
+        // and full-height decorations (Arcade's deck, the register) must follow it.
+        guard bounds.size != lastSize || lastSize == .zero, bounds.width > 0 else { return }
         #if CLACK_PERF
         let tl = CACurrentMediaTime(); defer { NSLog("CLACKPERF layout %.2f ms", (CACurrentMediaTime() - tl) * 1000) }
         #endif

@@ -335,20 +335,22 @@ final class ArcadePanel {
         }
     }
 
-    /// The deck's outline: inset from the keyboard glass, gentle top corners, bottom corners
-    /// following the phone's own.
+    /// How far up from the keyboard's bottom edge the deck dissolves into the glass, in points.
+    /// iOS draws its globe/mic strip below the keyboard and a keyboard can't paint there, so the
+    /// deck has no hard bottom edge: it fades into whatever glass iOS shows (light or dark).
+    static let bottomFade: CGFloat = 18
+
+    /// The deck's outline: inset from the keyboard glass with gentle top corners. The sides run
+    /// past the bottom of the canvas, so no bottom edge or bottom molding is drawn.
     static func deckPath(size: CGSize) -> UIBezierPath {
-        let r = CGRect(origin: .zero, size: size).insetBy(dx: 1.5, dy: 1.5)
-        // the keyboard's bottom edge sits above the system's globe/mic strip, not at the screen corner
-        let top: CGFloat = 14, bottom: CGFloat = 12
+        let r = CGRect(x: 1.5, y: 1.5, width: size.width - 3, height: size.height + 8)
+        let top: CGFloat = 14
         let p = UIBezierPath()
         p.move(to: CGPoint(x: r.minX + top, y: r.minY))
         p.addLine(to: CGPoint(x: r.maxX - top, y: r.minY))
         p.addArc(withCenter: CGPoint(x: r.maxX - top, y: r.minY + top), radius: top, startAngle: -.pi / 2, endAngle: 0, clockwise: true)
-        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY - bottom))
-        p.addArc(withCenter: CGPoint(x: r.maxX - bottom, y: r.maxY - bottom), radius: bottom, startAngle: 0, endAngle: .pi / 2, clockwise: true)
-        p.addLine(to: CGPoint(x: r.minX + bottom, y: r.maxY))
-        p.addArc(withCenter: CGPoint(x: r.minX + bottom, y: r.maxY - bottom), radius: bottom, startAngle: .pi / 2, endAngle: .pi, clockwise: true)
+        p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        p.addLine(to: CGPoint(x: r.minX, y: r.maxY))
         p.addLine(to: CGPoint(x: r.minX, y: r.minY + top))
         p.addArc(withCenter: CGPoint(x: r.minX + top, y: r.minY + top), radius: top, startAngle: .pi, endAngle: -.pi / 2, clockwise: true)
         p.close()
@@ -428,6 +430,16 @@ final class ArcadePanel {
                     bolt.draw(in: CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s))
                 }
             }
+            // erase the bottom strip with a gradient: laminate, plexi and side molding all dissolve
+            let f = min(bottomFade, size.height / 4)
+            c.saveGState()
+            c.setBlendMode(.destinationOut)
+            let fade = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB),
+                                  colors: [UIColor(white: 0, alpha: 0).cgColor, UIColor(white: 0, alpha: 1).cgColor] as CFArray,
+                                  locations: [0, 1])!
+            c.drawLinearGradient(fade, start: CGPoint(x: 0, y: size.height - f), end: CGPoint(x: 0, y: size.height),
+                                 options: [.drawsAfterEndLocation])
+            c.restoreGState()
         }
     }
 
