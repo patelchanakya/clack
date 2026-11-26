@@ -4,6 +4,7 @@ import ClackKit
 final class KeyboardViewController: UIInputViewController {
     private var engine: KeyboardEngine!
     private var heightConstraint: NSLayoutConstraint?
+    private var counter: StrikeCounter?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -16,6 +17,7 @@ final class KeyboardViewController: UIInputViewController {
             returnKeyType: { proxy().returnKeyType ?? .default }
         ))
         engine.onGlobe = { [unowned self] in self.advanceToNextInputMode() }
+        engine.onStrike = { [unowned self] in self.counter?.strike() }
 
         let kb = engine.view
         kb.translatesAutoresizingMaskIntoConstraints = false
@@ -44,6 +46,9 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
         SetupStatus.recordKeyboardLaunch(hasFullAccess: hasFullAccess)
+        // the App Group (chosen theme, Pro, strike counts) is only reachable with Full Access
+        engine.setTheme(ClackStore.shared.effectiveTheme(fullAccess: hasFullAccess))
+        counter = hasFullAccess ? StrikeCounter(store: .shared, theme: engine.theme) : nil
         engine.useCustomSound = hasFullAccess
         engine.useHaptics = hasFullAccess
         engine.showGlobe = needsInputModeSwitchKey
@@ -60,6 +65,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        counter?.flush()
         engine.stop()
     }
 

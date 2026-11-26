@@ -79,12 +79,17 @@ public final class SoundEngine {
             }
         }
         guard let format else { return }
+        // players → submix → low-pass (bypassed unless muffled) → main mixer.
+        // The EQ has a single input, so the players meet in a mixer first.
+        let submix = AVAudioMixerNode()
+        engine.attach(submix)
         engine.attach(eq)
+        engine.connect(submix, to: eq, format: format)
         engine.connect(eq, to: engine.mainMixerNode, format: format)
         for _ in 0..<12 {
             let p = AVAudioPlayerNode()
             engine.attach(p)
-            engine.connect(p, to: eq, format: format)
+            engine.connect(p, to: submix, format: format)
             players.append(p)
         }
     }

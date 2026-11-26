@@ -57,10 +57,12 @@ public final class KeyboardEngine: KeyboardViewDelegate {
         // decode the theme's images off the main thread while the view is built
         DispatchQueue.global(qos: .userInteractive).async { _ = KeyRenderer.shared(theme) }
         self.target = target
-        self.theme = theme
-        sound = SoundEngine(theme: theme, mode: .keyboard)
+        // a theme whose images aren't available falls back; everything follows what's drawn
+        let renderer = KeyRenderer.shared(theme)
+        self.theme = renderer.theme
+        sound = SoundEngine(theme: renderer.theme, mode: .keyboard)
         view = KeyboardView()
-        view.setRenderer(.shared(theme))
+        view.setRenderer(renderer)
         view.delegate = self
         reload()
         updateAutoShift()
@@ -72,6 +74,22 @@ public final class KeyboardEngine: KeyboardViewDelegate {
         syncColumn()
         updateAutoShift()
         view.refreshLegends()
+    }
+
+    /// Called once per key-down, for the strike counter.
+    public var onStrike: (() -> Void)?
+
+    /// Switch to another theme's keys and sounds. Called when the keyboard appears,
+    /// never on the press path.
+    public func setTheme(_ id: ThemeID) {
+        let renderer = KeyRenderer.shared(id)
+        guard renderer.theme != theme else { return }
+        theme = renderer.theme
+        let wasRunning = sound.isRunning
+        sound.stop()
+        sound = SoundEngine(theme: theme, mode: .keyboard)
+        if wasRunning { sound.start() }
+        view.setRenderer(renderer)
     }
 
     public func start() {
@@ -130,6 +148,7 @@ public final class KeyboardEngine: KeyboardViewDelegate {
 
     func keyDown(_ key: KeySpec) {
         feedback(for: key)
+        onStrike?()
         switch key.kind {
         case .delete:
             performDelete()

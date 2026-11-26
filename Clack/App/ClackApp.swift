@@ -5,6 +5,17 @@ import UIKit
 @main
 struct ClackApp: App {
     @AppStorage("setupDone") private var setupDone = false
+
+    init() {
+        #if DEBUG
+        // -clackDebugPro YES / -clackDebugTheme mechanical: test themes without a purchase
+        let args = UserDefaults.standard
+        if args.object(forKey: "clackDebugPro") != nil { ClackStore.shared.proUnlocked = args.bool(forKey: "clackDebugPro") }
+        if let t = args.string(forKey: "clackDebugTheme").flatMap(ThemeID.init(rawValue:)) { ClackStore.shared.chosenTheme = t }
+        NSLog("CLACKDEBUG strikes typewriter lifetime=%d mechanical lifetime=%d",
+              ClackStore.shared.lifetimeStrikes(.typewriter), ClackStore.shared.lifetimeStrikes(.mechanical))
+        #endif
+    }
     var body: some Scene {
         WindowGroup {
             if setupDone {
