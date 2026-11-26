@@ -6,8 +6,7 @@ import Testing
 struct SoundEngineTests {
     @Test func typewriterFilesExist() { expectFiles(.typewriter) }
 
-    @Test(.disabled("Mechanical recordings land in Task 5"))
-    func mechanicalFilesExist() { expectFiles(.mechanical) }
+    @Test func mechanicalFilesExist() { expectFiles(.mechanical) }
 
     @Test func modeCategory() {
         #expect(SoundEngine.category(for: .keyboard) == .ambient)
