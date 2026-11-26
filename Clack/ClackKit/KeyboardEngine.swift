@@ -26,7 +26,8 @@ public final class KeyboardEngine: KeyboardViewDelegate {
     enum Shift { case off, once, locked }
 
     public let view: KeyboardView
-    let sound = SoundEngine()
+    private(set) var sound: SoundEngine
+    public private(set) var theme: ThemeID
     var target: TextTarget
     public var onGlobe: (() -> Void)?
     public var showGlobe = false { didSet { reload() } }
@@ -52,11 +53,14 @@ public final class KeyboardEngine: KeyboardViewDelegate {
     private let midHaptic = UIImpactFeedbackGenerator(style: .medium)
     private let heavyHaptic = UIImpactFeedbackGenerator(style: .heavy)
 
-    public init(target: TextTarget) {
+    public init(target: TextTarget, theme: ThemeID = .typewriter) {
         // decode the theme's images off the main thread while the view is built
-        DispatchQueue.global(qos: .userInteractive).async { _ = TypewriterTheme.shared }
+        DispatchQueue.global(qos: .userInteractive).async { _ = KeyRenderer.shared(theme) }
         self.target = target
+        self.theme = theme
+        sound = SoundEngine(theme: theme, mode: .keyboard)
         view = KeyboardView()
+        view.setRenderer(.shared(theme))
         view.delegate = self
         reload()
         updateAutoShift()

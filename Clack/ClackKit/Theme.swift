@@ -7,8 +7,22 @@ import UIKit
 /// Performance contract (applies to every future theme): nothing on the key-press
 /// path decodes, scales or allocates images. Sources are decoded once; per-size
 /// images are resampled once per layout and cached; legends are pre-rendered.
-final class TypewriterTheme {
-    static let shared = TypewriterTheme()
+public final class KeyRenderer {
+    public let theme: ThemeID
+    private static var cache: [ThemeID: KeyRenderer] = [:]
+    private static let lock = NSLock()
+
+    /// One renderer per theme, built on first use. A theme whose images aren't in the
+    /// bundle yet falls back to the Typewriter so the keyboard never shows blank keys.
+    public static func shared(_ id: ThemeID) -> KeyRenderer {
+        lock.lock(); defer { lock.unlock() }
+        if let r = cache[id] { return r }
+        let r = KeyRenderer(theme: id) ?? (id == .typewriter ? nil : cache[.typewriter] ?? KeyRenderer(theme: .typewriter))
+        guard let r else { fatalError("typewriter assets missing") }
+        cache[id] = r
+        cache[r.theme] = r
+        return r
+    }
 
     let ppu: CGFloat = 120
     let margin: CGFloat = 0.8          // units of shadow room around each key face
@@ -16,7 +30,32 @@ final class TypewriterTheme {
 
     private let sources: [String: CGImage]
 
-    let legend = UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
+    let legend: UIColor
+
+    /// Image name (without _up/_down) for a key's cap.
+    func capAsset(for key: KeySpec) -> String {
+        switch theme {
+        case .typewriter:
+            return key.kind == .delete ? "key_round_red" : "key_round_black"
+        case .mechanical:
+            switch key.kind {
+            case .ret: return "key_sq_orange"
+            case .char: return "key_sq_cream"
+            default: return key.width > 1.05 && key.kind == .space ? "key_sq_cream" : "key_sq_grey"
+            }
+        }
+    }
+
+    private static func assetNames(_ id: ThemeID) -> [String] {
+        let caps: [String]
+        switch id {
+        case .typewriter: caps = ["key_round_black", "key_round_red"]
+        case .mechanical: caps = ["key_sq_cream", "key_sq_grey", "key_sq_orange"]
+        }
+        var names = caps.flatMap { c in ["up", "down"].flatMap { s in ["\(c)_\(s)", "\(c)_\(s)_glint"] } }
+        if ThemeSpec.spec(id).mechanism == .typebars { names.append("typebar") }
+        return names
+    }
 
     /// Everything a theme may vary between light and dark keyboards.
     ///
@@ -55,20 +94,22 @@ final class TypewriterTheme {
     private var legendCache: [String: UIImage] = [:]
     private var barCache: [String: UIImage] = [:]
 
-    private init() {
+    /// Nil when any of the theme's images is missing from the bundle.
+    private init?(theme: ThemeID) {
         var s: [String: CGImage] = [:]
-        let names = ["key_round_black_up", "key_round_black_down", "key_round_red_up", "key_round_red_down",
-                     "key_round_black_up_glint", "key_round_black_down_glint", "key_round_red_up_glint",
-                     "key_round_red_down_glint", "typebar"]
         let bundle = Bundle.clackKit
-        for n in names {
+        for n in Self.assetNames(theme) {
             guard let url = bundle.url(forResource: n, withExtension: "png"),
                   let src = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let img = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
-            else { fatalError("missing asset \(n)") }
+            else { return nil }
             s[n] = img
         }
+        self.theme = theme
         sources = s
+        legend = theme == .typewriter
+            ? UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
+            : UIColor(red: 0.2, green: 0.19, blue: 0.17, alpha: 1)
     }
 
     /// Resample a source to exactly the pixels it will occupy on screen, decoded.
@@ -88,18 +129,19 @@ final class TypewriterTheme {
 
     /// All four images for a key at this size. Pills use the same images made
     /// resizable: a circle stretched through its centre column is a capsule.
-    func keyImages(shape: KeyShape, red: Bool, unit: CGFloat, screenScale: CGFloat) -> KeyImages {
-        let key = "\(shape)-\(red)-\(Int((unit * 1000).rounded()))-\(screenScale)"
+    func keyImages(for spec: KeySpec, unit: CGFloat, screenScale: CGFloat) -> KeyImages {
+        let shape = spec.shape
+        let c = capAsset(for: spec)
+        let key = "\(shape)-\(c)-\(Int((unit * 1000).rounded()))-\(screenScale)"
         if let k = keyCache[key] { return k }
-        let c = red ? "red" : "black"
         func img(_ name: String) -> UIImage {
             let i = resample(sources[name]!, unit: unit, screenScale: screenScale)
             guard shape == .pill else { return i }
             let half = (i.size.width - 1 / i.scale) / 2
             return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: half, bottom: 0, right: half), resizingMode: .stretch)
         }
-        let k = KeyImages(up: img("key_round_\(c)_up"), down: img("key_round_\(c)_down"),
-                          glintUp: img("key_round_\(c)_up_glint"), glintDown: img("key_round_\(c)_down_glint"))
+        let k = KeyImages(up: img("\(c)_up"), down: img("\(c)_down"),
+                          glintUp: img("\(c)_up_glint"), glintDown: img("\(c)_down_glint"))
         keyCache[key] = k
         return k
     }
@@ -107,7 +149,8 @@ final class TypewriterTheme {
     func typebarImage(height: CGFloat, screenScale: CGFloat, lift: CGFloat) -> UIImage {
         let k = "\(Int((height * screenScale).rounded()))-\(lift)"
         if let b = barCache[k] { return b }
-        var b = resample(sources["typebar"]!, unit: height / 2.3, screenScale: screenScale)
+        guard let bar = sources["typebar"] else { return UIImage() }
+        var b = resample(bar, unit: height / 2.3, screenScale: screenScale)
         if lift > 0 {
             // brighten the metal (keeping its shape and alpha) so it reads on dark glass
             let fmt = UIGraphicsImageRendererFormat()

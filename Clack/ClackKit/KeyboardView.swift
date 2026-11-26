@@ -12,7 +12,8 @@ final class KeyView: UIView {
     var hitFrame: CGRect = .zero
     var leverX: CGFloat { faceFrame.midX }
     private var unit: CGFloat = 1
-    private var images: TypewriterTheme.KeyImages?
+    private var images: KeyRenderer.KeyImages?
+    var renderer: KeyRenderer = .shared(.typewriter)
     private var legendKey = ""
     private(set) var isPressed = false
 
@@ -37,16 +38,24 @@ final class KeyView: UIView {
         let sizeChanged = face.size != faceFrame.size || unit != self.unit
         self.unit = unit
         faceFrame = face
-        let m = TypewriterTheme.shared.margin * unit
+        let m = renderer.margin * unit
         frame = face.insetBy(dx: -m, dy: -m)
         imageView.frame = bounds
         glintView.frame = bounds
         guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48); return }
-        images = TypewriterTheme.shared.keyImages(shape: spec.shape, red: spec.isRed, unit: unit, screenScale: screenScale)
+        images = renderer.keyImages(for: spec, unit: unit, screenScale: screenScale)
         legendKey = ""   // size changed: re-render legend on next setLegend
         applyImages()
         legendView.bounds = CGRect(x: 0, y: 0, width: face.width, height: face.height)
         legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48)
+    }
+
+    /// New theme: forget cached images so the next layout and legend pass redraw.
+    func setRenderer(_ r: KeyRenderer) {
+        renderer = r
+        images = nil
+        legendKey = ""
+        faceFrame = .zero
     }
 
     /// Cheap when nothing changed: compares a key before touching any view.
@@ -58,7 +67,7 @@ final class KeyView: UIView {
         let d = faceFrame.height
         let pill = spec.width > 1.05
         let size = symbolName != nil ? d * 0.42 : (pill ? d * 0.34 : d * 0.5)
-        legendView.image = TypewriterTheme.shared.legendImage(text: text, symbol: symbolName, pointSize: size,
+        legendView.image = renderer.legendImage(text: text, symbol: symbolName, pointSize: size,
                                                               font: Self.legendFont(size: size), screenScale: screenScale)
     }
 
@@ -67,7 +76,7 @@ final class KeyView: UIView {
     func setPressed(_ pressed: Bool) {
         guard pressed != isPressed else { return }
         isPressed = pressed
-        let drop = TypewriterTheme.shared.pressDrop * unit
+        let drop = renderer.pressDrop * unit
         if pressed {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
@@ -129,7 +138,7 @@ final class KeyView: UIView {
 
 private final class PlateView: UIView {
     var levers: [(x: CGFloat, from: CGFloat, to: CGFloat)] = [] { didSet { setNeedsDisplay() } }
-    var palette = TypewriterTheme.shared.palette(dark: false) { didSet { setNeedsDisplay() } }
+    var palette = KeyRenderer.shared(.typewriter).palette(dark: false) { didSet { setNeedsDisplay() } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -179,6 +188,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     public var enableInputClicksWhenVisible: Bool { true }
 
     private let plate = PlateView()
+    /// The theme's images. Set before the first layout; `setRenderer` swaps themes.
+    public private(set) var renderer: KeyRenderer = .shared(.typewriter)
     private var bars: [UIImageView] = []
     /// Every page's keys are built once and kept; switching pages only toggles visibility.
     private var pages: [KeyboardPage: (rows: [[KeySpec]], keys: [KeyView])] = [:]
@@ -209,12 +220,23 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         let dark = resolvedDark()
         guard dark != isDark else { return }
         isDark = dark
-        let pal = TypewriterTheme.shared.palette(dark: dark)
+        let pal = renderer.palette(dark: dark)
         plate.palette = pal
         if lastSize.width > 0 {
-            let img = TypewriterTheme.shared.typebarImage(height: metrics.barHeight, screenScale: screenScale, lift: pal.barLift)
+            let img = renderer.typebarImage(height: metrics.barHeight, screenScale: screenScale, lift: pal.barLift)
             bars.forEach { $0.image = img }
         }
+    }
+
+    /// Switch themes. Off the press path: called when the keyboard appears.
+    public func setRenderer(_ r: KeyRenderer) {
+        guard r !== renderer || pages.isEmpty else { return }
+        renderer = r
+        pages.values.forEach { $0.keys.forEach { $0.setRenderer(r) } }
+        isDark = nil
+        applyAppearance()
+        lastSize = .zero
+        setNeedsLayout()
     }
 
     /// Active touches → key currently under that finger.
@@ -293,6 +315,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             for p in [KeyboardPage.letters, .numbers, .symbols] {
                 let r = KeyboardLayout.rows(for: p, showGlobe: showGlobe)
                 let k = r.flatMap { $0.map { KeyView(spec: $0) } }
+                k.forEach { $0.renderer = renderer }
                 k.forEach { $0.isHidden = true; addSubview($0) }  // later rows on top: nearer the viewer
                 pages[p] = (r, k)
             }
@@ -360,8 +383,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         plate.frame = bounds
 
         // typebars: an arced row whose shanks disappear behind the first key row
-        let barImg = TypewriterTheme.shared.typebarImage(height: m.barHeight, screenScale: scale,
-                                                         lift: TypewriterTheme.shared.palette(dark: resolvedDark()).barLift)
+        let barImg = renderer.typebarImage(height: m.barHeight, screenScale: scale,
+                                           lift: renderer.palette(dark: resolvedDark()).barLift)
         let n = CGFloat(Self.barCount)
         for (i, b) in bars.enumerated() {
             b.image = barImg

@@ -21,7 +21,6 @@ struct KeySpec {
     /// Width in grid cells (a letter key is 1).
     let width: CGFloat
     var shape: KeyShape { width > 1.05 ? .pill : .round }
-    var isRed: Bool { kind == .delete }
 
     static func c(_ s: String) -> KeySpec { KeySpec(kind: .char(s), width: 1) }
 }

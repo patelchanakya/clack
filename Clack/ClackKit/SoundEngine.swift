@@ -1,14 +1,40 @@
 import AVFoundation
 import UIKit
 
-enum SoundClass { case key, space, delete, shift, ret, bell }
+public enum SoundClass: Sendable { case key, space, delete, shift, ret, bell }
 
 /// Low-latency, polyphonic sample player.
 ///
 /// Performance contract: setup (file reads, engine start) happens off the main
 /// thread so the keyboard appears instantly; the play path only schedules a
 /// pre-decoded buffer on an already-running node, with a 5 ms output buffer.
-final class SoundEngine {
+public final class SoundEngine {
+    /// `.keyboard` respects the ringer switch (system keyboards are silent on silent).
+    /// `.app` plays on silent: in the app, pressing a key is the whole point.
+    public enum Mode: Sendable { case keyboard, app }
+
+    public let theme: ThemeID
+    public let mode: Mode
+    private let eq = AVAudioUnitEQ(numberOfBands: 1)
+
+    public init(theme: ThemeID, mode: Mode) {
+        self.theme = theme
+        self.mode = mode
+        let band = eq.bands[0]
+        band.filterType = .lowPass
+        band.frequency = 900
+        band.bypass = true
+    }
+
+    /// Heard through cardboard: a sealed box's preview.
+    public var muffled: Bool {
+        get { !eq.bands[0].bypass }
+        set { eq.bands[0].bypass = !newValue }
+    }
+
+    static func category(for mode: Mode) -> AVAudioSession.Category {
+        mode == .keyboard ? .ambient : .playback
+    }
     private let queue = DispatchQueue(label: "clack.sound", qos: .userInteractive)
     private let engine = AVAudioEngine()
     private var players: [AVAudioPlayerNode] = []
@@ -19,24 +45,29 @@ final class SoundEngine {
     /// Read on the main thread; written on the main thread once the engine is up.
     private(set) var isRunning = false
     private var starting = false
-    var volume: Float = 0.9
+    public var volume: Float = 0.9
 
-    private static let files: [SoundClass: [String]] = [
-        // real Hermes Precisa 305 recordings (BigSoundBank, CC0); see assets-src/typewriter/recordings
-        .key: (0..<10).map { "tw_key_\($0)" },
-        .space: (0..<3).map { "tw_space_\($0)" },
-        .delete: (0..<3).map { "tw_delete_\($0)" },
-        .shift: (0..<3).map { "tw_shift_\($0)" },
-        .ret: ["tw_return_0"],
-        .bell: ["tw_bell_0"],
-    ]
+    /// Sample files per class. Typewriter: real Hermes Precisa 305 recordings (see
+    /// assets-src/typewriter/recordings). Mechanical: see assets-src/mechanical/recordings.
+    public static func fileNames(for id: ThemeID) -> [SoundClass: [String]] {
+        let p = ThemeSpec.spec(id).assetPrefix
+        var f: [SoundClass: [String]] = [
+            .key: (0..<10).map { "\(p)_key_\($0)" },
+            .space: (0..<3).map { "\(p)_space_\($0)" },
+            .delete: (0..<3).map { "\(p)_delete_\($0)" },
+            .shift: (0..<3).map { "\(p)_shift_\($0)" },
+            .ret: ["\(p)_return_0"],
+        ]
+        if id == .typewriter { f[.bell] = ["\(p)_bell_0"] }
+        return f
+    }
 
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
         let bundle = Bundle.clackKit
         var format: AVAudioFormat?
-        for (cls, names) in Self.files {
+        for (cls, names) in Self.fileNames(for: theme) {
             buffers[cls] = names.compactMap { name in
                 guard let url = bundle.url(forResource: name, withExtension: "wav"),
                       let file = try? AVAudioFile(forReading: url),
@@ -48,15 +79,17 @@ final class SoundEngine {
             }
         }
         guard let format else { return }
+        engine.attach(eq)
+        engine.connect(eq, to: engine.mainMixerNode, format: format)
         for _ in 0..<12 {
             let p = AVAudioPlayerNode()
             engine.attach(p)
-            engine.connect(p, to: engine.mainMixerNode, format: format)
+            engine.connect(p, to: eq, format: format)
             players.append(p)
         }
     }
 
-    func start() {
+    public func start() {
         guard !isRunning, !starting else { return }
         starting = true
         queue.async { [self] in
@@ -65,7 +98,7 @@ final class SoundEngine {
             if !players.isEmpty {
                 do {
                     let session = AVAudioSession.sharedInstance()
-                    try session.setCategory(.ambient, options: [.mixWithOthers])
+                    try session.setCategory(Self.category(for: mode), options: [.mixWithOthers])
                     try session.setPreferredIOBufferDuration(0.005)
                     try session.setActive(true)
                     engine.prepare()
@@ -87,7 +120,7 @@ final class SoundEngine {
         }
     }
 
-    func stop() {
+    public func stop() {
         guard isRunning else { return }
         isRunning = false
         queue.async { [self] in
@@ -96,7 +129,7 @@ final class SoundEngine {
         }
     }
 
-    func play(_ cls: SoundClass) {
+    public func play(_ cls: SoundClass) {
         guard isRunning else { start(); return }
         guard let set = buffers[cls], !set.isEmpty else { return }
         var i = Int.random(in: 0..<set.count)
