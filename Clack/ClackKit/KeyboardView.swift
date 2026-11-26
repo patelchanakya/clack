@@ -16,6 +16,10 @@ final class KeyView: UIView {
     var renderer: KeyRenderer = .shared(.typewriter)
     private var legendKey = ""
     private(set) var isPressed = false
+    /// Mechanical's moving switch parts (nil for other themes).
+    private var rig: MechanicalRig?
+    /// Stable per-key number (page and position), so per-key variation never reshuffles.
+    var gridSeed = 0
 
     init(spec: KeySpec) {
         self.spec = spec
@@ -42,12 +46,21 @@ final class KeyView: UIView {
         frame = face.insetBy(dx: -m, dy: -m)
         imageView.frame = bounds
         glintView.frame = bounds
-        guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY); return }
+        guard sizeChanged || images == nil else {
+            legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY)
+            rig?.layout(face: face, margin: m, unit: unit, screenScale: screenScale, capImage: images?.up)
+            return
+        }
         images = renderer.keyImages(for: spec, unit: unit, screenScale: screenScale)
         legendKey = ""   // size changed: re-render legend on next setLegend
         applyImages()
         legendView.bounds = CGRect(x: 0, y: 0, width: face.width, height: face.height)
         legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY)
+        if rig == nil, MechanicalRig.applies(to: renderer) {
+            rig = MechanicalRig(host: self, spec: spec, renderer: renderer, cap: imageView, legend: legendView, glint: glintView)
+        }
+        rig?.seed = gridSeed
+        rig?.layout(face: face, margin: m, unit: unit, screenScale: screenScale, capImage: images?.up)
     }
 
     /// New theme: forget cached images so the next layout and legend pass redraw.
@@ -56,6 +69,8 @@ final class KeyView: UIView {
         images = nil
         legendKey = ""
         faceFrame = .zero
+        rig?.uninstall()
+        rig = nil
     }
 
     /// Cheap when nothing changed: compares a key before touching any view.
@@ -73,9 +88,11 @@ final class KeyView: UIView {
 
     /// Press is instant (the eye reads any delay as lag); release eases back over
     /// a few frames like a spring-loaded key returning.
-    func setPressed(_ pressed: Bool) {
+    /// `touchX`: where the finger landed, in this view (wide Mechanical keys tilt toward it).
+    func setPressed(_ pressed: Bool, touchX: CGFloat? = nil) {
         guard pressed != isPressed else { return }
         isPressed = pressed
+        if let rig { rig.setPressed(pressed, touchX: touchX); return }
         let drop = renderer.pressDrop * unit
         if pressed {
             CATransaction.begin()
@@ -100,6 +117,10 @@ final class KeyView: UIView {
             }
         }
     }
+
+    /// The plate flexing under a neighbour's press (Mechanical).
+    func flex(_ points: CGFloat) { rig?.flex(points) }
+    var hasRig: Bool { rig != nil }
 
     private func applyImages() {
         guard let images else { return }
@@ -139,6 +160,8 @@ final class KeyView: UIView {
 private final class PlateView: UIView {
     var levers: [(x: CGFloat, from: CGFloat, to: CGFloat)] = [] { didSet { setNeedsDisplay() } }
     var palette = KeyRenderer.shared(.typewriter).palette(dark: false) { didSet { setNeedsDisplay() } }
+    /// Theme extras drawn on the glass under everything (Mechanical's dust).
+    var decorate: ((CGContext) -> Void)? { didSet { setNeedsDisplay() } }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -172,6 +195,7 @@ private final class PlateView: UIView {
             ctx.addLine(to: CGPoint(x: l.x - 0.45, y: l.to))
             ctx.strokePath()
         }
+        decorate?(ctx)
     }
 }
 
@@ -188,6 +212,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     public var enableInputClicksWhenVisible: Bool { true }
 
     private let plate = PlateView()
+    /// Mechanical's case rail (badge, screws, lock lights); nil for other themes.
+    private var mechCase: MechanicalCase?
     /// The theme's images. Set before the first layout; `setRenderer` swaps themes.
     public private(set) var renderer: KeyRenderer = .shared(.typewriter)
     private var bars: [UIImageView] = []
@@ -338,7 +364,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             for p in [KeyboardPage.letters, .numbers, .symbols] {
                 let r = KeyboardLayout.rows(for: p, showGlobe: showGlobe)
                 let k = r.flatMap { $0.map { KeyView(spec: $0) } }
-                k.forEach { $0.renderer = renderer }
+                for (i, v) in k.enumerated() { v.renderer = renderer; v.gridSeed = (p == .letters ? 0 : p == .numbers ? 100 : 200) + i }
                 k.forEach { $0.isHidden = true; addSubview($0) }  // later rows on top: nearer the viewer
                 pages[p] = (r, k)
             }
@@ -371,6 +397,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         for k in keys {
             let (text, sym) = legendProvider(k.spec)
             k.setLegend(text: text, symbolName: sym, screenScale: scale)
+            if k.spec.kind == .shift { mechCase?.setCapsLock(sym == "capslock.fill") }
         }
     }
 
@@ -441,6 +468,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
         plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
         bars.forEach { $0.isHidden = !hasTypebars }
+        layoutMechanicalCase(unit: unit, scale: scale)
         // visible page now; the other pages right after this frame, so a page
         // switch never renders text and the keyboard's first frame stays fast
         refreshLegends()
@@ -450,6 +478,52 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
                 let (text, sym) = legendProvider(k.spec)
                 k.setLegend(text: text, symbolName: sym, screenScale: scale)
             } }
+        }
+    }
+
+    // MARK: Mechanical extras
+
+    private var isMechanical: Bool { MechanicalRig.applies(to: renderer) }
+    /// Whether the case's caps lock light is on (Mechanical).
+    var capsLockLit: Bool { mechCase?.capsLock ?? false }
+
+    /// Case rail above the top row and dust on the glass; removed for other themes.
+    private func layoutMechanicalCase(unit: CGFloat, scale: CGFloat) {
+        let wantsCase = isMechanical && MechanicalDetail.enabled.contains(.caseRail)
+        if wantsCase, mechCase == nil {
+            let c = MechanicalCase()
+            insertSubview(c, aboveSubview: plate)
+            mechCase = c
+        } else if !wantsCase {
+            mechCase?.removeFromSuperview()
+            mechCase = nil
+        }
+        if let mechCase {
+            mechCase.frame = bounds
+            mechCase.layout(width: bounds.width, top: 6, inset: 18, unit: unit, scale: scale, renderer: renderer)
+        }
+        if isMechanical {
+            let faces = (pages[.letters]?.keys ?? []).map(\.faceFrame)
+            plate.decorate = { [weak self] ctx in
+                guard let self else { return }
+                MechanicalDust.draw(in: ctx, bounds: self.bounds, faces: faces, unit: unit, dark: self.isDark ?? false)
+            }
+        } else {
+            plate.decorate = nil
+        }
+    }
+
+    /// A press flexes the plate: switches near it dip a fraction, more for a harder
+    /// (larger) touch.
+    private func flexPlate(around k: KeyView, touch: UITouch) {
+        guard k.hasRig, MechanicalDetail.enabled.contains(.motion) else { return }
+        let hard = max(0.4, min(1, (touch.majorRadius - 5) / 15))
+        let reach = metrics.cell * 1.6
+        let c = CGPoint(x: k.faceFrame.midX, y: k.faceFrame.midY)
+        for o in keys where o !== k {
+            let d = hypot(o.faceFrame.midX - c.x, (o.faceFrame.midY - c.y) * 1.2)
+            guard d < reach else { continue }
+            o.flex((1 - d / reach) * 0.6 * hard)
         }
     }
 
@@ -492,8 +566,9 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             let id = ObjectIdentifier(t)
             tracked[id] = k
             delegate?.keyDown(k.spec)     // sound + haptic first: audio has the longest path
-            k.setPressed(true)
+            k.setPressed(true, touchX: t.location(in: k).x)
             strikeTypebar(for: k)
+            flexPlate(around: k, touch: t)
             if k.spec.kind != .globe {
                 delegate?.keyCommit(k.spec)
                 committed.insert(id)

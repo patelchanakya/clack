@@ -56,7 +56,9 @@ public final class KeyRenderer {
         case .typewriter: caps = ["key_round_black", "key_round_red"]
         case .mechanical: caps = ["key_sq_cream", "key_sq_grey", "key_sq_orange"]
         }
-        var names = caps.flatMap { c in ["up", "down"].flatMap { s in ["\(c)_\(s)", "\(c)_\(s)_glint"] } }
+        // Mechanical caps are one rest render each: the press moves them (MechanicalRig)
+        let states = id == .mechanical ? ["up"] : ["up", "down"]
+        var names = caps.flatMap { c in states.flatMap { s in ["\(c)_\(s)", "\(c)_\(s)_glint"] } }
         if ThemeSpec.spec(id).mechanism == .typebars { names.append("typebar") }
         return names
     }
@@ -118,13 +120,13 @@ public final class KeyRenderer {
             legendScale = 1
         case .mechanical:
             legend = UIColor(red: 0.22, green: 0.2, blue: 0.17, alpha: 1)
-            legendCenterY = 0.4
+            legendCenterY = 0.35   // the cap top, seen from 32 degrees, sits above the face centre
             legendScale = 0.82
         }
     }
 
     /// Resample a source to exactly the pixels it will occupy on screen, decoded.
-    private func resample(_ cg: CGImage, unit: CGFloat, screenScale: CGFloat) -> UIImage {
+    func resample(_ cg: CGImage, unit: CGFloat, screenScale: CGFloat) -> UIImage {
         let pxPerUnit = unit * screenScale
         let w = max(1, Int((CGFloat(cg.width) / ppu * pxPerUnit).rounded()))
         let h = max(1, Int((CGFloat(cg.height) / ppu * pxPerUnit).rounded()))
@@ -152,8 +154,9 @@ public final class KeyRenderer {
             let half = (i.size.width - 1 / i.scale) / 2
             return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: half, bottom: 0, right: half), resizingMode: .stretch)
         }
-        let k = KeyImages(up: img("\(c)_up"), down: img("\(c)_down"),
-                          glintUp: img("\(c)_up_glint"), glintDown: img("\(c)_down_glint"))
+        let up = img("\(c)_up"), glintUp = img("\(c)_up_glint")
+        let k = KeyImages(up: up, down: sources["\(c)_down"] != nil ? img("\(c)_down") : up,
+                          glintUp: glintUp, glintDown: sources["\(c)_down_glint"] != nil ? img("\(c)_down_glint") : glintUp)
         keyCache[key] = k
         return k
     }
@@ -206,7 +209,7 @@ public final class KeyRenderer {
         let fmt = UIGraphicsImageRendererFormat()
         fmt.scale = screenScale
         let canvas = CGSize(width: ceil(size.width) + pad * 2, height: ceil(size.height) + pad * 2)
-        let img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
+        var img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
             if let glyph {
                 ctx.cgContext.setShadow(offset: shadow.shadowOffset, blur: shadow.shadowBlurRadius,
                                         color: (shadow.shadowColor as? UIColor ?? .black).cgColor)
@@ -215,6 +218,7 @@ public final class KeyRenderer {
                 attr?.draw(at: CGPoint(x: pad, y: pad))
             }
         }
+        if printed { img = MechanicalParts.dyeSublimated(img) }
         legendCache[key] = img
         return img
     }
