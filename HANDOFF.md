@@ -31,7 +31,10 @@ Tasks 1–9 complete and committed (`29a69bc..fddac8e`); Task 10 partial (`70563
 
 Superwall: app created 2026-11-26 — project 45220 "Clack", app id 61012, bundle `com.callingmoonshots.clack`, public key `pk__-ZVRoR7X41DV31VFopHe`. No entitlement, products, paywall or campaign yet. **No App Store Connect app record exists**; the owner must create it in Apple's web UI (needs final app name).
 
-**Pricing is undecided** — owner wants market research first. A research pass was running at handoff; if its result isn't recorded in the ledger, redo it (comparable keyboard-theme apps, Klack, subscription benchmarks) before creating products.
+**Pricing: researched, owner still to pick** (research 2026-11-25, US App Store listings):
+- Comparable keyboard apps: Mechanical Keyboard RGB Keys $3.99/wk, $22.99/yr, $34.99 lifetime; True Clicky $13.49/yr; Facemoji $4.99/wk (3-day trial); Kika $7.99/wk, $59.99/yr; Fonts Keyboard $19.99–29.99/yr. Klack (Mac) $4.99 one-time.
+- Benchmarks (Adapty): US median $6.99/wk, $39.99/yr; 79% of trials are 1–3 days; lifetime ≈1.3× annual, adding it lifts revenue 10–15%. Weekly-with-trial has the highest 12-month LTV but 5.5% one-year retention vs 19.9% for annual.
+- Options to test on Superwall: **A (recommended launch)** $19.99/yr with 3-day trial pre-selected + $3.99/wk no trial; **B** $4.99/wk with 3-day trial + $29.99/yr anchor; **C** $14.99/yr no trial + $29.99 lifetime. Judge by revenue per install at day 30–60, refund rate, and keyboard-still-enabled rate.
 
 ## What worked
 - Build/test: `cd Clack && xcodegen generate && xcodebuild test -project Clack.xcodeproj -scheme ClackKit -destination 'platform=iOS Simulator,id=10A49524-5257-4018-A5D8-AC1C173EB1F7' -derivedDataPath build` (wrapper: `.superpowers/sdd/test.sh`). Simulator "Clack iPhone 17 Pro" is slimmed, has Clack added and Full Access on.
