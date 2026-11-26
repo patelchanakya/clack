@@ -29,6 +29,15 @@ public final class ClackStore {
         set { defaults?.set(newValue, forKey: "proUnlocked") }
     }
 
+    /// The entitlement that unlocks every theme.
+    public static let proEntitlement = "pro"
+
+    /// Mirror the purchase layer's active entitlements for the keyboard (which can't
+    /// ask the store itself). The chosen theme is kept, so a resubscribe restores it.
+    public func apply(entitlements: Set<String>) {
+        proUnlocked = entitlements.contains(Self.proEntitlement)
+    }
+
     public func isOwned(_ id: ThemeID) -> Bool {
         ThemeSpec.spec(id).isFree || proUnlocked
     }
