@@ -31,7 +31,10 @@ Tasks 1–9 complete and committed (`29a69bc..fddac8e`); Task 10 partial (`70563
 
 Superwall: app created 2026-11-26 — project 45220 "Clack", app id 61012, bundle `com.callingmoonshots.clack`, public key `pk__-ZVRoR7X41DV31VFopHe`. No entitlement, products, paywall or campaign yet. **No App Store Connect app record exists**; the owner must create it in Apple's web UI (needs final app name).
 
-**Pricing: researched, owner still to pick** (research 2026-11-25, US App Store listings):
+**Pricing decided (owner, 2026-11-25): $24.99/yr and $4.99/wk** at launch; A/B testing comes later.
+**Decline offer (owner wants a promo when the paywall is dismissed):** proposed, awaiting owner OK: Superwall `paywall_decline` placement shows a second paywall styled as the box re-sealing ("Keep the box? Half off your first year") selling a separate yearly product `clack_pro_yearly_offer` (same subscription group) with an Apple introductory offer, pay up front $12.49 for year one, renewing at $24.99. A separate product is needed because each person gets one intro offer per subscription group and the main yearly's intro is its free trial; Apple promotional offers only reach existing/lapsed subscribers, so they can't serve first-time decliners. Shown once per person.
+
+Research behind the prices (research 2026-11-25, US App Store listings):
 - Comparable keyboard apps: Mechanical Keyboard RGB Keys $3.99/wk, $22.99/yr, $34.99 lifetime; True Clicky $13.49/yr; Facemoji $4.99/wk (3-day trial); Kika $7.99/wk, $59.99/yr; Fonts Keyboard $19.99–29.99/yr. Klack (Mac) $4.99 one-time.
 - Benchmarks (Adapty): US median $6.99/wk, $39.99/yr; 79% of trials are 1–3 days; lifetime ≈1.3× annual, adding it lifts revenue 10–15%. Weekly-with-trial has the highest 12-month LTV but 5.5% one-year retention vs 19.9% for annual.
 - Options to test on Superwall: **A (recommended launch)** $19.99/yr with 3-day trial pre-selected + $3.99/wk no trial; **B** $4.99/wk with 3-day trial + $29.99/yr anchor; **C** $14.99/yr no trial + $29.99 lifetime. Judge by revenue per install at day 30–60, refund rate, and keyboard-still-enabled rate.
