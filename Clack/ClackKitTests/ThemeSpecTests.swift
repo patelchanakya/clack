@@ -1,4 +1,5 @@
 import Testing
+import UIKit
 @testable import ClackKit
 
 struct ThemeSpecTests {
@@ -19,6 +20,37 @@ struct ThemeSpecTests {
         #expect(!s.isFree)
         #expect(s.assetPrefix == "mk")
         #expect(s.mechanism == .plate)
+    }
+
+    @Test func cashRegisterValues() {
+        let s = ThemeSpec.spec(.cashRegister)
+        #expect(s.number == 3)
+        #expect(s.name == "Cash Register")
+        #expect(!s.isFree)
+        #expect(s.assetPrefix == "cr")
+        #expect(s.mechanism == .register)
+        #expect(s.keyShape == .round)
+        #expect(s.hasTopMechanism)
+        #expect(!s.hasBell)    // the register's bell is on return, not a margin bell
+        #expect(UIFont(name: s.legendFontName, size: 12) != nil)
+    }
+
+    @Test func catalogueNumbersUnique() {
+        let n = ThemeSpec.all.map(\.number)
+        #expect(Set(n).count == n.count)
+    }
+
+    /// Every image the register theme needs is bundled, so it never falls back to the Typewriter.
+    @Test func cashRegisterRendererLoads() {
+        #expect(KeyRenderer.shared(.cashRegister).theme == .cashRegister)
+    }
+
+    @Test func registerDetailFlags() {
+        #expect(CashRegisterDetail.parse(off: nil) == .all)
+        #expect(CashRegisterDetail.parse(off: "") == .all)
+        let d = CashRegisterDetail.parse(off: "window, bell,unknown")
+        #expect(!d.contains(.window) && !d.contains(.bell))
+        #expect(d.contains(.crank) && d.contains(.stems))
     }
 
     @Test func bell() {

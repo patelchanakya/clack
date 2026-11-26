@@ -7,11 +7,15 @@ public enum Brand {
 }
 
 public enum ThemeID: String, CaseIterable, Codable, Sendable {
-    case typewriter, mechanical
+    case typewriter, mechanical, cashRegister
 }
 
 /// What stands behind the keys.
-public enum Mechanism: Sendable { case typebars, plate }
+public enum Mechanism: Sendable {
+    case typebars, plate
+    /// Cash register: display window with flags, key-bank rails, plunger stems, bell and crank.
+    case register
+}
 
 public enum KeyCapStyle: Sendable { case round, square }
 
@@ -38,6 +42,9 @@ public struct ThemeSpec: Sendable {
     public let paperFontName: String
     public let placard: [PlacardRow]
 
+    /// Room above the first row for a mechanism (typebars, a register's display window).
+    public var hasTopMechanism: Bool { mechanism != .plate }
+
     /// Margin bell at column 60. Only typewriters have one.
     public var hasBell: Bool { mechanism == .typebars }
 
@@ -57,6 +64,12 @@ public struct ThemeSpec: Sendable {
                              legendFontName: "Futura-Medium", paperFontName: "Menlo-Regular",
                              placard: [PlacardRow(label: "Sound", value: "Recorded clicky switches"),
                                        PlacardRow(label: "Caps", value: "Cream and grey, c. 1985")])
+        case .cashRegister:
+            return ThemeSpec(id: .cashRegister, number: 3, name: "Cash Register", isFree: false, assetPrefix: "cr",
+                             keyShape: .round, mechanism: .register,
+                             legendFontName: "Superclarendon-Regular", paperFontName: "Baskerville",
+                             placard: [PlacardRow(label: "Sound", value: "Ratchet keys, drawer bell"),
+                                       PlacardRow(label: "Body", value: "Cast brass, c. 1905")])
         }
     }
 

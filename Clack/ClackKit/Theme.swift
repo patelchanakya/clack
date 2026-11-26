@@ -1,8 +1,8 @@
 import UIKit
 
 /// Pre-rendered Blender assets. Every key image is rendered at `ppu` pixels per
-/// Blender unit, with the key face 2 units across and `margin` units of shadow room
-/// on each side.
+/// Blender unit, with the key face 2 units across and `insets` units of shadow room
+/// around it (0.8 on every side unless a theme says otherwise).
 ///
 /// Performance contract (applies to every future theme): nothing on the key-press
 /// path decodes, scales or allocates images. Sources are decoded once; per-size
@@ -24,9 +24,10 @@ public final class KeyRenderer {
         return r
     }
 
-    let ppu: CGFloat = 120
-    let margin: CGFloat = 0.8          // units of shadow room around each key face
-    let pressDrop: CGFloat = 0.044     // units the face moves down on screen when pressed
+    private(set) var ppu: CGFloat
+    /// Units of shadow (and, for the register, stem) room around each key face.
+    private(set) var insets: UIEdgeInsets
+    private(set) var pressDrop: CGFloat            // units the face moves down on screen when pressed
 
     private let sources: [String: CGImage]
 
@@ -47,7 +48,25 @@ public final class KeyRenderer {
             case .char: return "key_sq_cream"
             default: return key.width > 1.05 && key.kind == .space ? "key_sq_cream" : "key_sq_grey"
             }
+        case .cashRegister:
+            switch key.kind {
+            case .delete: return "cr_key_red"
+            case .space: return "cr_key_ivory"
+            case .char(let c):
+                // two ivory stocks, so the bank looks like it has been in a shop for decades
+                guard CashRegisterDetail.current.contains(.wear) else { return "cr_key_ivory" }
+                let h = c.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+                return h % 3 == 0 ? "cr_key_aged" : "cr_key_ivory"
+            default: return "cr_key_black"
+            }
         }
+    }
+
+    /// Legend ink for a key: dark on ivory, ivory on red and black enamel.
+    func legendColor(for key: KeySpec) -> UIColor {
+        guard theme == .cashRegister else { return legend }
+        let cap = capAsset(for: key)
+        return cap == "cr_key_ivory" || cap == "cr_key_aged" ? legend : UIColor(red: 0.93, green: 0.89, blue: 0.78, alpha: 1)
     }
 
     private static func assetNames(_ id: ThemeID) -> [String] {
@@ -55,9 +74,14 @@ public final class KeyRenderer {
         switch id {
         case .typewriter: caps = ["key_round_black", "key_round_red"]
         case .mechanical: caps = ["key_sq_cream", "key_sq_grey", "key_sq_orange"]
+        case .cashRegister: caps = ["cr_key_ivory", "cr_key_aged", "cr_key_red", "cr_key_black"]
         }
         var names = caps.flatMap { c in ["up", "down"].flatMap { s in ["\(c)_\(s)", "\(c)_\(s)_glint"] } }
-        if ThemeSpec.spec(id).mechanism == .typebars { names.append("typebar") }
+        switch ThemeSpec.spec(id).mechanism {
+        case .typebars: names.append("typebar")
+        case .register: names += RegisterParts.names
+        case .plate: break
+        }
         return names
     }
 
@@ -97,6 +121,18 @@ public final class KeyRenderer {
     private var keyCache: [String: KeyImages] = [:]
     private var legendCache: [String: UIImage] = [:]
     private var barCache: [String: UIImage] = [:]
+    private var partCache: [String: UIImage] = [:]
+
+    /// A mechanism part (rail tile, flag, bell…) at `unit` points per Blender unit.
+    /// Cached per size; never called on the press path.
+    func part(_ name: String, unit: CGFloat, screenScale: CGFloat) -> UIImage? {
+        let k = "\(name)-\(Int((unit * 1000).rounded()))-\(screenScale)"
+        if let p = partCache[k] { return p }
+        guard let src = sources[name] else { return nil }
+        let p = resample(src, unit: unit, screenScale: screenScale)
+        partCache[k] = p
+        return p
+    }
 
     /// Nil when any of the theme's images is missing from the bundle.
     private init?(theme: ThemeID) {
@@ -111,6 +147,9 @@ public final class KeyRenderer {
         }
         self.theme = theme
         sources = s
+        ppu = 120
+        insets = UIEdgeInsets(top: 0.8, left: 0.8, bottom: 0.8, right: 0.8)
+        pressDrop = 0.044
         switch theme {
         case .typewriter:
             legend = UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
@@ -120,11 +159,19 @@ public final class KeyRenderer {
             legend = UIColor(red: 0.22, green: 0.2, blue: 0.17, alpha: 1)
             legendCenterY = 0.4
             legendScale = 0.82
+        case .cashRegister:
+            // see assets-src/cash_register/render_parts.py: PPU 72, KEY_FRAME, TRAVEL at 34 degrees
+            ppu = 72
+            insets = UIEdgeInsets(top: 0.3, left: 0.5, bottom: 2.2, right: 0.9)
+            pressDrop = 0.65 * sin(34 * .pi / 180)
+            legend = UIColor(red: 0.1, green: 0.08, blue: 0.06, alpha: 1)
+            legendCenterY = 0.5
+            legendScale = 0.86
         }
     }
 
     /// Resample a source to exactly the pixels it will occupy on screen, decoded.
-    private func resample(_ cg: CGImage, unit: CGFloat, screenScale: CGFloat) -> UIImage {
+    func resample(_ cg: CGImage, unit: CGFloat, screenScale: CGFloat) -> UIImage {
         let pxPerUnit = unit * screenScale
         let w = max(1, Int((CGFloat(cg.width) / ppu * pxPerUnit).rounded()))
         let h = max(1, Int((CGFloat(cg.height) / ppu * pxPerUnit).rounded()))
@@ -147,10 +194,12 @@ public final class KeyRenderer {
         if let k = keyCache[key] { return k }
         func img(_ name: String) -> UIImage {
             let i = resample(sources[name]!, unit: unit, screenScale: screenScale)
-            // pills, and every square cap, stretch through their uniform centre column
+            // pills, and every square cap, stretch through the face's uniform centre column
             guard shape == .pill || ThemeSpec.spec(theme).keyShape == .square else { return i }
-            let half = (i.size.width - 1 / i.scale) / 2
-            return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: half, bottom: 0, right: half), resizingMode: .stretch)
+            let total = insets.left + 2 + insets.right
+            let left = ((insets.left + 1) / total * i.size.width * i.scale).rounded(.down) / i.scale
+            let right = i.size.width - left - 1 / i.scale
+            return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: left, bottom: 0, right: right), resizingMode: .stretch)
         }
         let k = KeyImages(up: img("\(c)_up"), down: img("\(c)_down"),
                           glintUp: img("\(c)_up_glint"), glintDown: img("\(c)_down_glint"))
@@ -180,12 +229,14 @@ public final class KeyRenderer {
 
     /// Legend glyph (text or SF Symbol) in key-legend colour with the inlay shadow
     /// baked in, so no layer shadows (and no offscreen passes) are needed.
-    func legendImage(text: String?, symbol: String?, pointSize: CGFloat, font: UIFont, screenScale: CGFloat) -> UIImage? {
-        let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(screenScale)"
+    func legendImage(text: String?, symbol: String?, pointSize: CGFloat, font: UIFont, color: UIColor? = nil,
+                     screenScale: CGFloat) -> UIImage? {
+        let legend = color ?? self.legend
+        let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(legend.description)|\(screenScale)"
         if let i = legendCache[key] { return i }
         let shadow = NSShadow()
         // typewriter: legend inlaid under glass; mechanical: printed ink with a faint lip of light
-        let printed = theme == .mechanical
+        let printed = theme != .typewriter
         shadow.shadowColor = printed ? UIColor.white.withAlphaComponent(0.35) : UIColor.black.withAlphaComponent(0.9)
         shadow.shadowOffset = CGSize(width: 0, height: printed ? 0.5 : 0.8)
         shadow.shadowBlurRadius = printed ? 0.3 : 1.0

@@ -12,6 +12,8 @@ struct ClackApp: App {
         let args = UserDefaults.standard
         if args.object(forKey: "clackDebugPro") != nil { ClackStore.shared.proUnlocked = args.bool(forKey: "clackDebugPro") }
         if let t = args.string(forKey: "clackDebugTheme").flatMap(ThemeID.init(rawValue:)) { ClackStore.shared.chosenTheme = t }
+        // -clackCRDetailOff window,bell: switch Cash Register details off ("" turns all back on)
+        if let off = args.string(forKey: "clackCRDetailOff") { SetupStatus.shared?.set(off, forKey: CashRegisterDetail.offKey) }
         NSLog("CLACKDEBUG strikes typewriter lifetime=%d mechanical lifetime=%d",
               ClackStore.shared.lifetimeStrikes(.typewriter), ClackStore.shared.lifetimeStrikes(.mechanical))
         #endif

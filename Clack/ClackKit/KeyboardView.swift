@@ -16,6 +16,15 @@ final class KeyView: UIView {
     var renderer: KeyRenderer = .shared(.typewriter)
     private var legendKey = ""
     private(set) var isPressed = false
+    /// Held down by a latch (a register's shift), whatever the finger does.
+    private(set) var isHeld = false
+    /// Plunger stems under the cap (register theme): one per end of a pill.
+    private var stemViews: [UIImageView] = []
+    /// Resting legend transform: foreshortened to the cap's tilt, and for worn themes set
+    /// a fraction of a degree off true.
+    private var legendBase: CGAffineTransform = .identity
+    private var legendAlpha: CGFloat = 1
+    var legendImage: UIImage? { legendView.image }
 
     init(spec: KeySpec) {
         self.spec = spec
@@ -38,22 +47,44 @@ final class KeyView: UIView {
         let sizeChanged = face.size != faceFrame.size || unit != self.unit
         self.unit = unit
         faceFrame = face
-        let m = renderer.margin * unit
-        frame = face.insetBy(dx: -m, dy: -m)
+        let ins = renderer.insets
+        frame = CGRect(x: face.minX - ins.left * unit, y: face.minY - ins.top * unit,
+                       width: face.width + (ins.left + ins.right) * unit, height: face.height + (ins.top + ins.bottom) * unit)
         imageView.frame = bounds
         glintView.frame = bounds
-        guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY); return }
+        let legendCenter = CGPoint(x: ins.left * unit + face.width / 2, y: ins.top * unit + face.height * renderer.legendCenterY)
+        guard sizeChanged || images == nil else { legendView.center = legendCenter; layoutStems(); return }
         images = renderer.keyImages(for: spec, unit: unit, screenScale: screenScale)
         legendKey = ""   // size changed: re-render legend on next setLegend
         applyImages()
         legendView.bounds = CGRect(x: 0, y: 0, width: face.width, height: face.height)
-        legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * renderer.legendCenterY)
+        legendView.center = legendCenter
+        layoutStems(screenScale: screenScale)
+    }
+
+    /// Static plungers under the cap: the cap's down render covers more of them, so
+    /// they read as sliding into their grommets.
+    private func layoutStems(screenScale: CGFloat? = nil) {
+        guard renderer.theme == .cashRegister, CashRegisterDetail.current.contains(.stems),
+              let img = renderer.part("cr_stem", unit: unit, screenScale: screenScale ?? (window?.screen.scale ?? UIScreen.main.scale))
+        else { stemViews.forEach { $0.removeFromSuperview() }; stemViews = []; return }
+        let xs = spec.width > 1.05 ? [faceFrame.minX + faceFrame.height / 2, faceFrame.maxX - faceFrame.height / 2] : [faceFrame.midX]
+        while stemViews.count < xs.count { let v = UIImageView(); insertSubview(v, at: 0); stemViews.append(v) }
+        while stemViews.count > xs.count { stemViews.removeLast().removeFromSuperview() }
+        let p = RegisterParts.stem
+        for (v, x) in zip(stemViews, xs) {
+            v.image = img
+            v.frame = CGRect(x: x + CGFloat(p.x0) * unit - frame.minX, y: faceFrame.midY - CGFloat(p.u1) * unit - frame.minY,
+                             width: img.size.width, height: img.size.height)
+        }
     }
 
     /// New theme: forget cached images so the next layout and legend pass redraw.
     func setRenderer(_ r: KeyRenderer) {
         renderer = r
         images = nil
+        isHeld = false
+        isPressed = false
         legendKey = ""
         faceFrame = .zero
     }
@@ -68,14 +99,48 @@ final class KeyView: UIView {
         let pill = spec.width > 1.05
         let size = (symbolName != nil ? d * 0.42 : (pill ? d * 0.34 : d * 0.5)) * renderer.legendScale
         legendView.image = renderer.legendImage(text: text, symbol: symbolName, pointSize: size,
-                                                              font: Self.legendFont(size: size), screenScale: screenScale)
+                                                font: Self.legendFont(size: size, name: ThemeSpec.spec(renderer.theme).legendFontName),
+                                                color: renderer.legendColor(for: spec), screenScale: screenScale)
+        applyLegendWear()
+    }
+
+    /// Register keys: legends lie on a face tilted 34 degrees from the camera; worn
+    /// themes set each legend slightly off true and fade the most-struck letters.
+    private func applyLegendWear() {
+        guard renderer.theme == .cashRegister else { legendBase = .identity; legendAlpha = 1; return }
+        var t = CGAffineTransform.identity
+        var a: CGFloat = 1
+        if CashRegisterDetail.current.contains(.wear), case .char(let c) = spec.kind {
+            let h = c.unicodeScalars.reduce(11) { ($0 &* 131 &+ Int($1.value)) & 0xffff }
+            t = CGAffineTransform(rotationAngle: (CGFloat(h % 9) - 4) * 0.006)
+            a = "etaoinshr".contains(c.lowercased()) ? 0.84 : 0.96
+        }
+        legendBase = t.concatenating(CGAffineTransform(scaleX: 1, y: cos(34 * .pi / 180)))
+        legendAlpha = a
+        legendView.transform = visuallyDown ? legendBase.concatenating(CGAffineTransform(translationX: 0, y: renderer.pressDrop * unit)) : legendBase
+        legendView.alpha = visuallyDown ? legendAlpha * 0.88 : legendAlpha
+    }
+
+    private var visuallyDown: Bool { isPressed || isHeld }
+
+    /// Latch the key down (or let it spring back) independent of touches.
+    func setHeld(_ held: Bool) {
+        guard held != isHeld else { return }
+        let was = visuallyDown
+        isHeld = held
+        if visuallyDown != was { showDown(visuallyDown) }
     }
 
     /// Press is instant (the eye reads any delay as lag); release eases back over
     /// a few frames like a spring-loaded key returning.
     func setPressed(_ pressed: Bool) {
         guard pressed != isPressed else { return }
+        let was = visuallyDown
         isPressed = pressed
+        if visuallyDown != was { showDown(visuallyDown) }
+    }
+
+    private func showDown(_ pressed: Bool) {
         let drop = renderer.pressDrop * unit
         if pressed {
             CATransaction.begin()
@@ -84,8 +149,8 @@ final class KeyView: UIView {
             glintView.layer.removeAllAnimations()
             legendView.layer.removeAllAnimations()
             applyImages()
-            legendView.transform = CGAffineTransform(translationX: 0, y: drop)
-            legendView.alpha = 0.88
+            legendView.transform = legendBase.concatenating(CGAffineTransform(translationX: 0, y: drop))
+            legendView.alpha = legendAlpha * 0.88
             CATransaction.commit()
         } else {
             let fade = CATransition()
@@ -95,16 +160,16 @@ final class KeyView: UIView {
             glintView.layer.add(fade, forKey: "release")
             applyImages()
             UIView.animate(withDuration: 0.07, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
-                self.legendView.transform = .identity
-                self.legendView.alpha = 1
+                self.legendView.transform = self.legendBase
+                self.legendView.alpha = self.legendAlpha
             }
         }
     }
 
     private func applyImages() {
         guard let images else { return }
-        imageView.image = isPressed ? images.down : images.up
-        glintView.image = isPressed ? images.glintDown : images.glintUp
+        imageView.image = visuallyDown ? images.down : images.up
+        glintView.image = visuallyDown ? images.glintDown : images.glintUp
     }
 
     /// VoiceOver outlines the key face, not the shadow margin around it.
@@ -125,9 +190,9 @@ final class KeyView: UIView {
         }
     }
 
-    static func legendFont(size: CGFloat) -> UIFont {
-        // A geometric face reads like vintage key legends; fall back to SF Rounded.
-        if let f = UIFont(name: "Futura-Medium", size: size) { return f }
+    static func legendFont(size: CGFloat, name: String = "Futura-Medium") -> UIFont {
+        // The theme's own face (Futura reads like vintage key legends); fall back to SF Rounded.
+        if let f = UIFont(name: name, size: size) { return f }
         let base = UIFont.systemFont(ofSize: size, weight: .medium)
         if let d = base.fontDescriptor.withDesign(.rounded) { return UIFont(descriptor: d, size: size) }
         return base
@@ -188,6 +253,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     public var enableInputClicksWhenVisible: Bool { true }
 
     private let plate = PlateView()
+    /// Register theme only: window, flags, bell, crank, rails.
+    private var register: RegisterMechanismView?
     /// The theme's images. Set before the first layout; `setRenderer` swaps themes.
     public private(set) var renderer: KeyRenderer = .shared(.typewriter)
     private var bars: [UIImageView] = []
@@ -233,6 +300,16 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         guard r !== renderer || pages.isEmpty else { return }
         renderer = r
         pages.values.forEach { $0.keys.forEach { $0.setRenderer(r) } }
+        if ThemeSpec.spec(r.theme).mechanism == .register {
+            if register == nil {
+                let m = RegisterMechanismView()
+                insertSubview(m, aboveSubview: plate)
+                register = m
+            }
+        } else {
+            register?.removeFromSuperview()
+            register = nil
+        }
         isDark = nil
         applyAppearance()
         lastSize = .zero
@@ -294,6 +371,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     private struct Metrics { let side, cell, d, pitch, firstRowY, barHeight: CGFloat }
 
     private var hasTypebars: Bool { ThemeSpec.spec(renderer.theme).mechanism == .typebars }
+    private var hasTopMechanism: Bool { ThemeSpec.spec(renderer.theme).hasTopMechanism }
 
     private var style: KeyCapStyle { ThemeSpec.spec(renderer.theme).keyShape }
 
@@ -362,6 +440,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         rows = pages[page]?.rows ?? []
         keys = pages[page]?.keys ?? []
         plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
+        register?.placeLatch(shiftFace: keys.first { $0.spec.kind == .shift }?.faceFrame)
         CATransaction.commit()
     }
 
@@ -371,10 +450,15 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         for k in keys {
             let (text, sym) = legendProvider(k.spec)
             k.setLegend(text: text, symbolName: sym, screenScale: scale)
+            // a register's shift stays down while it's on; caps lock drops the lock dog
+            if let register, k.spec.kind == .shift, CashRegisterDetail.current.contains(.latch) {
+                k.setHeld(sym == "shift.fill" || sym == "capslock.fill")
+                register.setLocked(sym == "capslock.fill")
+            }
         }
     }
 
-    private var metrics: Metrics { Self.metrics(width: bounds.width, typebars: hasTypebars) }
+    private var metrics: Metrics { Self.metrics(width: bounds.width, typebars: hasTopMechanism) }
 
     private func levers(for keys: [KeyView], rows: [[KeySpec]]) -> [(x: CGFloat, from: CGFloat, to: CGFloat)] {
         guard bounds.width > 0 else { return [] }
@@ -441,6 +525,13 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
         plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
         bars.forEach { $0.isHidden = !hasTypebars }
+        if let register {
+            register.frame = bounds
+            register.layout(renderer: renderer,
+                            geometry: .init(side: m.side, cell: m.cell, unit: unit, firstRowY: m.firstRowY, pitch: m.pitch, rows: rows.count),
+                            width: W, screenScale: scale)
+            register.placeLatch(shiftFace: keys.first { $0.spec.kind == .shift }?.faceFrame)
+        }
         // visible page now; the other pages right after this frame, so a page
         // switch never renders text and the keyboard's first frame stays fast
         refreshLegends()
@@ -474,6 +565,16 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         bar.layer.add(a, forKey: "strike")
     }
 
+    /// The drawer springs open: the whole register kicks down and settles.
+    private func joltDrawer() {
+        guard CashRegisterDetail.current.contains(.jolt) else { return }
+        let a = CAKeyframeAnimation(keyPath: "sublayerTransform.translation.y")
+        a.values = [0, 1.6, -0.6, 0.25, 0]
+        a.keyTimes = [0, 0.18, 0.45, 0.72, 1]
+        a.duration = 0.22
+        layer.add(a, forKey: "jolt")
+    }
+
     // MARK: touches
 
     private func key(at p: CGPoint) -> KeyView? {
@@ -494,6 +595,10 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             delegate?.keyDown(k.spec)     // sound + haptic first: audio has the longest path
             k.setPressed(true)
             strikeTypebar(for: k)
+            if let register {
+                register.strike(k)
+                if k.spec.kind == .ret { joltDrawer() }
+            }
             if k.spec.kind != .globe {
                 delegate?.keyCommit(k.spec)
                 committed.insert(id)
