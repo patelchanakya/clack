@@ -114,12 +114,12 @@ struct Ledge: View {
                 .frame(height: 46)
                 .offset(y: 14)
             if let img = UIImage(named: "ledge") {
-                Image(uiImage: img).resizable().frame(height: 24)
+                Image(uiImage: img).resizable().frame(height: 17)
             } else {
                 LinearGradient(colors: [Shelf.oak, Shelf.oakDark], startPoint: .top, endPoint: .bottom).frame(height: 18)
             }
         }
-        .frame(height: 24, alignment: .top)
+        .frame(height: 17, alignment: .top)
         .allowsHitTesting(false)
     }
 }
