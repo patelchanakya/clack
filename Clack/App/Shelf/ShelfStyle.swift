@@ -41,6 +41,11 @@ extension Color {
     }
 }
 
+/// A rendered PNG bundled loose in the app (not in an asset catalog).
+func rendered(_ name: String) -> Image {
+    Image(uiImage: UIImage(named: name) ?? UIImage())
+}
+
 // MARK: - Surfaces
 
 /// Plaster wall with a soft wash of light from above and fine grain.
@@ -71,7 +76,7 @@ struct Grain: View {
         let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
         return UIGraphicsImageRenderer(size: CGSize(width: size, height: size), format: fmt).image { ctx in
             for y in 0..<size { for x in 0..<size {
-                let v = CGFloat(UInt8.random(in: 140...255, using: &rng)) / 255
+                let v = CGFloat(UInt8.random(in: 222...255, using: &rng)) / 255
                 UIColor(red: v, green: v * 0.97, blue: v * 0.93, alpha: 1).setFill()
                 ctx.fill(CGRect(x: x, y: y, width: 1, height: 1))
             } }

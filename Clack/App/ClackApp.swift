@@ -21,7 +21,7 @@ struct ClackApp: App {
             if setupDone {
                 HomeScreen()
             } else {
-                SetupFlow { withAnimation { setupDone = true } }
+                OnboardingFlow { withAnimation { setupDone = true } }
             }
         }
     }
