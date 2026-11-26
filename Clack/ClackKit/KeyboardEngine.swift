@@ -1,27 +1,38 @@
 import UIKit
 
 /// Where text goes: the host app's text field (extension) or a demo text view (app).
-struct TextTarget {
-    var insert: (String) -> Void
-    var deleteBackward: () -> Void
-    var contextBefore: () -> String?
-    var autocapitalization: () -> UITextAutocapitalizationType
-    var returnKeyType: () -> UIReturnKeyType
+public struct TextTarget {
+    public var insert: (String) -> Void
+    public var deleteBackward: () -> Void
+    public var contextBefore: () -> String?
+    public var autocapitalization: () -> UITextAutocapitalizationType
+    public var returnKeyType: () -> UIReturnKeyType
+
+    public init(insert: @escaping (String) -> Void, deleteBackward: @escaping () -> Void,
+                contextBefore: @escaping () -> String?,
+                autocapitalization: @escaping () -> UITextAutocapitalizationType,
+                returnKeyType: @escaping () -> UIReturnKeyType) {
+        self.insert = insert
+        self.deleteBackward = deleteBackward
+        self.contextBefore = contextBefore
+        self.autocapitalization = autocapitalization
+        self.returnKeyType = returnKeyType
+    }
 }
 
 /// Typing behaviour: shift / caps lock, pages, auto-capitalisation, double-space
 /// period, delete repeat, sound, haptics and typebar strikes.
-final class KeyboardEngine: KeyboardViewDelegate {
+public final class KeyboardEngine: KeyboardViewDelegate {
     enum Shift { case off, once, locked }
 
-    let view: KeyboardView
+    public let view: KeyboardView
     let sound = SoundEngine()
     var target: TextTarget
-    var onGlobe: (() -> Void)?
-    var showGlobe = false { didSet { reload() } }
+    public var onGlobe: (() -> Void)?
+    public var showGlobe = false { didSet { reload() } }
     /// Custom audio needs Full Access in the keyboard extension; without it use the system click.
-    var useCustomSound = true
-    var useHaptics = true
+    public var useCustomSound = true
+    public var useHaptics = true
 
     private var page: KeyboardPage = .letters
     private var shift: Shift = .off
@@ -41,7 +52,7 @@ final class KeyboardEngine: KeyboardViewDelegate {
     private let midHaptic = UIImpactFeedbackGenerator(style: .medium)
     private let heavyHaptic = UIImpactFeedbackGenerator(style: .heavy)
 
-    init(target: TextTarget) {
+    public init(target: TextTarget) {
         // decode the theme's images off the main thread while the view is built
         DispatchQueue.global(qos: .userInteractive).async { _ = TypewriterTheme.shared }
         self.target = target
@@ -53,18 +64,18 @@ final class KeyboardEngine: KeyboardViewDelegate {
 
     // MARK: public
 
-    func textDidChange() {
+    public func textDidChange() {
         syncColumn()
         updateAutoShift()
         view.refreshLegends()
     }
 
-    func start() {
+    public func start() {
         if useCustomSound { sound.start() }
         haptic.prepare(); midHaptic.prepare(); heavyHaptic.prepare()
     }
 
-    func stop() {
+    public func stop() {
         stopDelete()
         sound.stop()
     }

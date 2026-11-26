@@ -60,7 +60,7 @@ final class TypewriterTheme {
         let names = ["key_round_black_up", "key_round_black_down", "key_round_red_up", "key_round_red_down",
                      "key_round_black_up_glint", "key_round_black_down_glint", "key_round_red_up_glint",
                      "key_round_red_down_glint", "typebar"]
-        let bundle = Bundle(for: TypewriterTheme.self)
+        let bundle = Bundle.clackKit
         for n in names {
             guard let url = bundle.url(forResource: n, withExtension: "png"),
                   let src = CGImageSourceCreateWithURL(url as CFURL, nil),

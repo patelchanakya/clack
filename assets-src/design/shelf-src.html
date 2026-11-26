@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Clack — The Shelf (design mockup)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --plaster:#ede8e0; --plaster-2:#e3ddd3; --ink:#1a1917; --ink-2:#55514b; --ink-3:#8a857c;
+    --oak-1:#c79f6e; --oak-2:#a87c48; --oak-3:#7d5a31;
+    --kraft-1:#c9a678; --kraft-2:#b38c5c; --brass-1:#d9bf86; --brass-2:#a98a4c;
+    --red:#9d1c1f; --cream:#f1ead8;
+    --serif:"Iowan Old Style","Palatino",Georgia,serif;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;
+    --mono:"SF Mono",ui-monospace,Menlo,monospace;
+    --tw:"American Typewriter","Courier New",monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#151412;color:#d9d3c7;font-family:var(--sans);padding:56px 40px 120px;-webkit-font-smoothing:antialiased}
+  header.doc{max-width:1180px;margin:0 auto 56px}
+  header.doc .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#8d8678}
+  header.doc h1{font:400 54px/1.05 var(--serif);color:#f3eee4;margin:14px 0 16px;letter-spacing:-.01em}
+  header.doc p{max-width:720px;font-size:16px;line-height:1.6;color:#a9a294}
+  header.doc p b{color:#e8e1d3;font-weight:600}
+  .row{display:flex;flex-wrap:wrap;gap:56px 44px;justify-content:center;max-width:1400px;margin:0 auto}
+  figure{width:390px}
+  figcaption{margin-top:22px;padding:0 6px}
+  figcaption .n{font:600 11px/1 var(--mono);letter-spacing:.16em;color:#8d8678;text-transform:uppercase}
+  figcaption h3{font:400 24px/1.2 var(--serif);color:#f3eee4;margin:8px 0 6px}
+  figcaption p{font-size:14px;line-height:1.55;color:#a39c8e}
+  .section-label{max-width:1180px;margin:72px auto 28px;font:600 11px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#8d8678;border-top:1px solid #2b2925;padding-top:22px}
+
+  /* ---------- phone ---------- */
+  .phone{width:390px;height:844px;border-radius:56px;padding:11px;background:#0b0b0a;
+    box-shadow:0 0 0 1.5px #3a3833, 0 40px 80px -20px rgba(0,0,0,.7);position:relative}
+  .screen{width:100%;height:100%;border-radius:46px;overflow:hidden;position:relative;background:var(--plaster);color:var(--ink)}
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:120px;height:35px;border-radius:20px;background:#000;z-index:50}
+  .status{position:absolute;top:0;left:0;right:0;height:54px;display:flex;justify-content:space-between;align-items:center;padding:4px 34px 0 40px;font:600 16px/1 var(--sans);z-index:40}
+  .status .icons{display:flex;gap:6px;align-items:center}
+  .status .bat{width:25px;height:12px;border:1.5px solid currentColor;border-radius:4px;opacity:.9;position:relative}
+  .status .bat::after{content:"";position:absolute;inset:1.5px;right:5px;background:currentColor;border-radius:1.5px}
+  .homebar{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:currentColor;opacity:.85;z-index:40}
+  .dark{color:#f3eee4}
+
+  /* plaster wall texture */
+  .wall{position:absolute;inset:0;background:
+      radial-gradient(120% 60% at 50% -10%, rgba(255,250,240,.9), transparent 60%),
+      linear-gradient(180deg,#efeae2 0%,#e6e0d6 100%)}
+  .grain{position:absolute;inset:0;opacity:.35;mix-blend-mode:multiply;pointer-events:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .55  0 0 0 0 .5  0 0 0 0 .44  0 0 0 .35 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+  /* ---------- keys (real Blender renders) ---------- */
+  .kb{position:relative}
+  .key{position:absolute;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+  .key .cap{position:absolute;inset:0;background-size:100% 100%;background-image:url(../../Clack/ClackKit/Resources/key_round_black_up_glint.png),url(../../Clack/ClackKit/Resources/key_round_black_up.png)}
+  .key.red .cap{background-image:url(../../Clack/ClackKit/Resources/key_round_red_up_glint.png),url(../../Clack/ClackKit/Resources/key_round_red_up.png)}
+  .key.down .cap{background-image:url(../../Clack/ClackKit/Resources/key_round_black_down_glint.png),url(../../Clack/ClackKit/Resources/key_round_black_down.png)}
+  .key.red.down .cap{background-image:url(../../Clack/ClackKit/Resources/key_round_red_down_glint.png),url(../../Clack/ClackKit/Resources/key_round_red_down.png)}
+  .key.pill .cap{background:none}
+  .key.pill .cap::before,.key.pill .cap::after{content:"";position:absolute;inset:0}
+  .key.pill .cap::before{border-style:solid;border-color:transparent;border-image:url(../../Clack/ClackKit/Resources/key_round_black_up.png) 0 215 fill / 0 var(--half) stretch}
+  .key.pill .cap::after{border-style:solid;border-color:transparent;border-image:url(../../Clack/ClackKit/Resources/key_round_black_up_glint.png) 0 215 fill / 0 var(--half) stretch}
+  .key.pill.down .cap::before{border-image-source:url(../../Clack/ClackKit/Resources/key_round_black_down.png)}
+  .key.pill.red .cap::before{border-image-source:url(../../Clack/ClackKit/Resources/key_round_red_up.png)}
+  .key.pill.red .cap::after{border-image-source:url(../../Clack/ClackKit/Resources/key_round_red_up_glint.png)}
+  .key.pill.red.down .cap::before{border-image-source:url(../../Clack/ClackKit/Resources/key_round_red_down.png)}
+  .key.pill.red.down .cap::after{border-image-source:url(../../Clack/ClackKit/Resources/key_round_red_down_glint.png)}
+  .key.pill.down .cap::after{border-image-source:url(../../Clack/ClackKit/Resources/key_round_black_down_glint.png)}
+  .key .lg{position:absolute;left:0;right:0;display:flex;align-items:center;justify-content:center;color:var(--cream);
+    font-family:var(--serif);text-shadow:0 .8px 1px rgba(0,0,0,.9);pointer-events:none}
+  .bar{position:absolute;background:url(../../Clack/ClackKit/Resources/typebar.png) center bottom/100% 100% no-repeat;pointer-events:none;transition:transform .07s}
+  .lift .bar{filter:brightness(2.6) contrast(.9)}
+  .bar.strike{transform:translateY(-14%) rotate(-3deg)}
+
+  /* ---------- shelf ---------- */
+  .ledge{position:absolute;left:-10px;right:-10px;height:16px}
+  .ledge .top{position:absolute;left:0;right:0;top:0;height:7px;background:linear-gradient(180deg,#d9b88a,#c59c69)}
+  .ledge .front{position:absolute;left:0;right:0;top:7px;height:11px;background:
+      repeating-linear-gradient(90deg,rgba(90,58,24,.0) 0 22px,rgba(90,58,24,.10) 22px 23px,rgba(90,58,24,0) 23px 61px),
+      linear-gradient(180deg,#b88d58,#93693a)}
+  .ledge::after{content:"";position:absolute;left:4%;right:4%;top:18px;height:46px;background:radial-gradient(60% 100% at 50% 0,rgba(60,40,20,.32),transparent 70%)}
+  .spot{position:absolute;pointer-events:none;-webkit-mask-image:linear-gradient(180deg,transparent 0,#000 35%);mask-image:linear-gradient(180deg,transparent 0,#000 35%);background:radial-gradient(50% 55% at 50% 0%,rgba(255,244,222,.95),rgba(255,244,222,0) 100%);mix-blend-mode:screen}
+
+  .plate{display:inline-flex;flex-direction:column;align-items:flex-start;padding:5px 9px 5px;border-radius:2px;
+    background:linear-gradient(180deg,var(--brass-1),var(--brass-2));box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.35);color:#3b2d12}
+  .plate .no{font:700 8px/1 var(--mono);letter-spacing:.14em;opacity:.75}
+  .plate .nm{font:600 12px/1.1 var(--serif);margin-top:2px;letter-spacing:.02em}
+
+  .box{position:absolute;border-radius:2px;background:
+      linear-gradient(90deg,rgba(0,0,0,.06),transparent 18%,transparent 82%,rgba(0,0,0,.1)),
+      linear-gradient(180deg,var(--kraft-1),var(--kraft-2));box-shadow:0 1px 0 rgba(255,255,255,.25) inset}
+  .box .lid{position:absolute;left:-3px;right:-3px;top:-3px;height:20%;border-radius:2px;background:linear-gradient(180deg,#d3b285,#bf9765);box-shadow:0 2px 3px rgba(80,50,20,.35)}
+  .box .tape{position:absolute;top:-3px;bottom:0;left:50%;width:18px;transform:translateX(-50%);background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(255,255,255,.22),rgba(255,255,255,.08));border-left:1px solid rgba(255,255,255,.15);border-right:1px solid rgba(0,0,0,.05)}
+  .box .label{position:absolute;background:#f6f1e6;box-shadow:0 1px 2px rgba(0,0,0,.18);padding:7px 9px;color:var(--ink)}
+  .stamp{font:700 9px/1 var(--mono);letter-spacing:.16em;color:var(--red);border:1.5px solid var(--red);padding:3px 5px 2px;border-radius:2px;display:inline-block;transform:rotate(-4deg);opacity:.85}
+
+  /* ---------- ui ---------- */
+  .btn{display:flex;align-items:center;justify-content:center;height:56px;border-radius:28px;background:var(--ink);color:var(--cream);font:600 17px/1 var(--sans);cursor:pointer;border:0;width:100%}
+  .btn.ghost{background:transparent;color:var(--ink);height:44px}
+  .btn.light{background:var(--cream);color:var(--ink)}
+  .t-eyebrow{font:600 10px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;color:var(--ink-3)}
+  .t-h1{font:400 34px/1.08 var(--serif);letter-spacing:-.01em}
+  .t-body{font:400 16px/1.45 var(--sans);color:var(--ink-2)}
+  .odo{display:inline-flex;gap:2px;padding:3px;border-radius:5px;background:#1d1c1a;box-shadow:inset 0 1px 3px rgba(0,0,0,.6),0 1px 0 rgba(255,255,255,.5)}
+  .odo span{width:15px;height:22px;display:flex;align-items:center;justify-content:center;font:600 14px/1 var(--mono);color:#f1ead8;border-radius:2px;
+    background:linear-gradient(180deg,#0e0e0d 0%,#2a2926 45%,#2a2926 55%,#0e0e0d 100%)}
+  .odo span.last{color:#1a1917;background:linear-gradient(180deg,#bfb8a6 0%,#f2ecdc 45%,#f2ecdc 55%,#bfb8a6 100%)}
+  .chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:13px;background:rgba(26,25,23,.07);font:600 12px/1 var(--sans);color:var(--ink-2)}
+  .dot{width:7px;height:7px;border-radius:50%;background:#3f8f4e;box-shadow:0 0 0 3px rgba(63,143,78,.18)}
+  .icon-btn{width:40px;height:40px;border-radius:20px;background:rgba(26,25,23,.06);display:flex;align-items:center;justify-content:center}
+  .toggle{width:51px;height:31px;border-radius:16px;background:#34c759;position:relative;flex:none}
+  .toggle::after{content:"";position:absolute;right:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+  .toggle.off{background:#e3e1dc}.toggle.off::after{right:auto;left:2px}
+  .caret{display:inline-block;width:2px;height:1.05em;background:var(--red);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+</style>
+</head>
+<body>
+
+<header class="doc">
+  <div class="eyebrow">Clack · design direction · Nov 25 2026</div>
+  <h1>The Shelf.</h1>
+  <p>Every keyboard is a <b>real object on a lit shelf</b>. The one you use sits out in the light. The ones you don't own yet are <b>sealed boxes</b>. New themes arrive as new boxes, so the shelf scales to any market and turns buying into collecting. The app's chrome stays neutral (plaster, oak, brass, a serif for names) so the typewriter, the mechanical board and whatever comes next each bring their own personality.
+  <br><br><b>The keys on this page are the real Blender renders and the sounds are the real recordings.</b> Click any key to hear it. On the last screen, type on the keyboard and it writes onto the paper.</p>
+</header>
+
+<div class="section-label">First open · onboarding</div>
+<div class="row">
+
+  <!-- 1 · Unbox -->
+  <figure>
+    <div class="phone"><div class="screen" style="background:#1c1a17">
+      <div class="island"></div>
+      <div class="status dark"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div class="spot" style="left:-40px;right:-40px;top:0;height:640px;background:radial-gradient(42% 60% at 50% 0%,rgba(255,236,200,.42),rgba(255,236,200,0) 100%)"></div>
+      <div style="position:absolute;left:32px;right:32px;top:96px;color:#f3eee4">
+        <div class="t-eyebrow" style="color:#9b9384">Clack</div>
+        <div class="t-h1" style="margin-top:12px;color:#f3eee4">Something came<br>for you.</div>
+      </div>
+      <!-- pedestal + box -->
+      <div style="position:absolute;left:70px;width:250px;top:520px;height:30px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),transparent)"></div>
+      <div class="box" style="left:85px;width:220px;top:362px;height:170px">
+        <div class="lid" style="height:36px"></div>
+        <div class="tape"></div>
+        <div class="label" style="left:22px;top:62px;width:120px">
+          <div style="font:700 8px/1 var(--mono);letter-spacing:.16em;color:var(--ink-3)">CLACK · NO. 01</div>
+          <div style="font:400 19px/1.05 var(--serif);margin-top:5px">Typewriter</div>
+          <div style="font:400 9px/1.3 var(--mono);color:var(--ink-3);margin-top:5px">Portable, c. 1960<br>48 keys · 1 bell</div>
+        </div>
+        <div style="position:absolute;right:16px;bottom:16px"><span class="stamp">FRAGILE</span></div>
+      </div>
+      <div style="position:absolute;left:24px;right:24px;bottom:40px">
+        <div style="text-align:center;font:400 14px/1.4 var(--sans);color:#9b9384;margin-bottom:18px">Pull the tab to open</div>
+        <div class="btn light">Lift the lid</div>
+      </div>
+      <div class="homebar" style="color:#f3eee4"></div>
+    </div></div>
+    <figcaption><div class="n">01 · First open</div><h3>An unboxing, not a tutorial.</h3>
+      <p>The very first thing is a sealed box under a spotlight. One action: lift the lid. Sets the tone that these are objects, and it's the moment people screen-record.</p></figcaption>
+  </figure>
+
+  <!-- 2 · Unboxed, try it -->
+  <figure>
+    <div class="phone"><div class="screen" style="background:#1c1a17">
+      <div class="island"></div>
+      <div class="status dark"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div class="spot" style="left:-40px;right:-40px;top:0;height:700px;background:radial-gradient(48% 62% at 50% 0%,rgba(255,236,200,.5),rgba(255,236,200,0) 100%)"></div>
+      <div style="position:absolute;left:32px;right:32px;top:96px">
+        <div class="t-eyebrow" style="color:#9b9384">No. 01 · Typewriter</div>
+        <div class="t-h1" style="margin-top:12px;color:#f3eee4">Go on.<br>Press a key.</div>
+      </div>
+      <!-- open box behind -->
+      <div class="box" style="left:45px;width:300px;top:392px;height:150px;filter:brightness(.8);z-index:1">
+        <div style="position:absolute;left:10px;right:10px;top:8px;height:22px;background:#2a2219;border-radius:2px;box-shadow:inset 0 6px 10px rgba(0,0,0,.6)"></div>
+      </div>
+      <div class="kb lift" id="kb-unbox" style="position:absolute;left:0;right:0;top:262px;height:230px;z-index:2"></div>
+      <div class="box" style="left:45px;width:300px;top:438px;height:104px;filter:brightness(.92);z-index:3;border-radius:0 0 2px 2px"><div class="tape" style="top:0"></div></div>
+      <div style="position:absolute;left:24px;right:24px;bottom:40px">
+        <div style="text-align:center;font:400 14px/1.4 var(--sans);color:#9b9384;margin-bottom:18px">Real recordings of a 1960s portable.</div>
+        <div class="btn light">Put it in my keyboard</div>
+      </div>
+      <div class="homebar" style="color:#f3eee4"></div>
+    </div></div>
+    <figcaption><div class="n">02 · Out of the box</div><h3>Hear it before any setup.</h3>
+      <p>The lid comes off and the keys rise into the light. Every press plays a real strike and fires a typebar. People hear the product before Settings comes up. <b style="color:#e8e1d3">Click the keys.</b></p></figcaption>
+  </figure>
+
+  <!-- 3 · Two switches -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="wall"></div><div class="grain"></div>
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div style="position:absolute;left:28px;right:28px;top:96px">
+        <div class="t-eyebrow">Install · 1 of 2</div>
+        <div class="t-h1" style="margin-top:12px">Two switches.</div>
+        <div class="t-body" style="margin-top:10px">Apple has you turn keyboards on yourself. Ten seconds, then Clack works in every app.</div>
+      </div>
+      <!-- settings card as a paper tag -->
+      <div style="position:absolute;left:28px;right:28px;top:300px;background:#fbf8f2;border-radius:18px;box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 18px 40px -18px rgba(60,40,20,.35);padding:8px 0">
+        <div style="display:flex;align-items:center;padding:12px 18px;gap:12px">
+          <div style="width:26px;height:26px;border-radius:13px;background:var(--ink);color:var(--cream);display:flex;align-items:center;justify-content:center;font:700 12px var(--sans)">✓</div>
+          <div style="flex:1"><div style="font:600 16px var(--sans)">Clack</div><div style="font:13px var(--sans);color:var(--ink-3);margin-top:2px">Settings › Keyboards</div></div>
+          <div class="toggle"></div>
+        </div>
+        <div style="height:1px;background:rgba(0,0,0,.07);margin-left:56px"></div>
+        <div style="display:flex;align-items:center;padding:12px 18px;gap:12px">
+          <div style="width:26px;height:26px;border-radius:13px;border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;font:600 13px var(--sans)">2</div>
+          <div style="flex:1"><div style="font:600 16px var(--sans)">Allow Full Access</div><div style="font:13px var(--sans);color:var(--ink-3);margin-top:2px">For sound and haptics</div></div>
+          <div class="toggle off" style="box-shadow:0 0 0 3px rgba(157,28,31,.25)"></div>
+        </div>
+      </div>
+      <div style="position:absolute;left:28px;right:28px;top:478px;display:flex;gap:10px;align-items:flex-start">
+        <div style="width:20px;height:20px;flex:none;margin-top:1px;border-radius:4px;border:1.5px solid var(--ink-3);display:flex;align-items:center;justify-content:center;font:700 10px var(--sans);color:var(--ink-3)">i</div>
+        <div style="font:13px/1.45 var(--sans);color:var(--ink-2)">Clack never stores or sends what you type. Full Access only lets the keys make sound.</div>
+      </div>
+      <div style="position:absolute;left:24px;right:24px;bottom:40px">
+        <div class="btn">Open Settings</div>
+      </div>
+      <div class="homebar"></div>
+    </div></div>
+    <figcaption><div class="n">03 · Install</div><h3>The flow you have, re-dressed.</h3>
+      <p>Same logic as today (live check marks that tick when you come back from Settings, then the globe step). It now uses the shelf's materials instead of the typewriter's paper, so it fits every theme.</p></figcaption>
+  </figure>
+</div>
+
+<div class="section-label">Every day · the app</div>
+<div class="row">
+
+  <!-- 4 · The Shelf -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="wall"></div><div class="grain"></div>
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div style="position:absolute;left:24px;right:24px;top:62px;display:flex;justify-content:space-between;align-items:center">
+        <div style="font:400 26px/1 var(--serif);letter-spacing:-.01em">Clack</div>
+        <div class="icon-btn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1a1917" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></div>
+      </div>
+
+      <!-- shelf 1: in use -->
+      <div class="spot" style="left:0;right:0;top:80px;height:260px"></div>
+      <div class="kb" id="kb-shelf" style="position:absolute;left:0;right:0;top:176px;height:150px"></div>
+      <div class="ledge" style="top:290px"><div class="top"></div><div class="front"></div></div>
+      <div style="position:absolute;left:24px;right:24px;top:322px;display:flex;justify-content:space-between;align-items:center">
+        <div class="plate"><span class="no">NO. 01</span><span class="nm">Typewriter</span></div>
+        <div class="chip"><span class="dot"></span>In your keyboard</div>
+      </div>
+
+      <!-- shelf 2: sealed -->
+      <div class="spot" style="left:0;right:0;top:370px;height:200px;opacity:.6"></div>
+      <div class="box" style="left:40px;width:150px;top:425px;height:108px">
+        <div class="lid"></div><div class="tape"></div>
+        <div class="label" style="left:12px;top:36px;width:70px;padding:5px 6px">
+          <div style="font:700 6px/1 var(--mono);letter-spacing:.14em;color:var(--ink-3)">NO. 02</div>
+          <div style="font:400 12px/1.05 var(--serif);margin-top:3px">Mechanical</div>
+        </div>
+      </div>
+      <div class="box" style="left:206px;width:140px;top:445px;height:88px;filter:saturate(.6) brightness(.95)">
+        <div class="lid"></div>
+        <div style="position:absolute;inset:18px 0 0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.05) 0 8px,rgba(0,0,0,.03) 8px 16px)"></div>
+        <div style="position:absolute;left:0;right:0;top:42px;text-align:center"><span class="stamp" style="color:#6d5634;border-color:#6d5634">IN THE WORKSHOP</span></div>
+      </div>
+      <div class="ledge" style="top:533px"><div class="top"></div><div class="front"></div></div>
+      <div style="position:absolute;left:24px;right:24px;top:566px;display:flex;justify-content:space-between;align-items:center">
+        <div class="plate" style="filter:saturate(.7)"><span class="no">NO. 02</span><span class="nm">Mechanical</span></div>
+        <div style="font:600 12px var(--sans);color:var(--ink-3)">Sealed · tap to open</div>
+      </div>
+
+      <!-- paper tab -->
+      <div style="position:absolute;left:18px;right:18px;bottom:-18px;height:170px;background:#fbf9f4;border-radius:6px 6px 0 0;box-shadow:0 -10px 30px -12px rgba(60,40,20,.35);transform:rotate(-1.2deg);padding:22px 24px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div class="t-eyebrow">Paper</div>
+          <div class="odo"><span>1</span><span>2</span><span>4</span><span>0</span><span class="last">8</span></div>
+        </div>
+        <div style="font:400 19px/1.4 var(--tw);color:#2a2724;margin-top:14px">Write something<span class="caret"></span></div>
+        <div style="font:12px var(--sans);color:var(--ink-3);margin-top:8px">12,408 strikes on No. 01 this week</div>
+      </div>
+      <div class="homebar"></div>
+    </div></div>
+    <figcaption><div class="n">04 · Home</div><h3>The Shelf.</h3>
+      <p>The keyboard you use sits in the light, live: tap a key and it plays. Sealed boxes are the store. A box marked <i>in the workshop</i> means more is coming. A sheet of paper peeks up from the bottom with a mechanical strike counter. That's the reason to open the app again.</p></figcaption>
+  </figure>
+
+  <!-- 5 · Specimen detail -->
+  <figure>
+    <div class="phone"><div class="screen">
+      <div class="wall"></div><div class="grain"></div>
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div style="position:absolute;left:20px;top:62px" class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1917" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></div>
+      <div class="spot" style="left:-30px;right:-30px;top:60px;height:360px"></div>
+      <div class="kb" id="kb-detail" style="position:absolute;left:0;right:0;top:150px;height:200px"></div>
+      <div class="ledge" style="top:350px"><div class="top"></div><div class="front"></div></div>
+
+      <div style="position:absolute;left:28px;right:28px;top:396px">
+        <div class="plate"><span class="no">NO. 01</span><span class="nm">Typewriter</span></div>
+        <div class="t-h1" style="margin-top:16px;font-size:30px">A 1960s portable,<br>struck for real.</div>
+        <!-- museum label -->
+        <div style="margin-top:20px;border-top:1px solid rgba(0,0,0,.12)">
+          <div style="display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(0,0,0,.08);font:14px var(--sans)"><span style="color:var(--ink-3)">Sound</span><span>Recorded, 10 strike variants</span></div>
+          <div style="display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid rgba(0,0,0,.08);font:14px var(--sans)"><span style="color:var(--ink-3)">Bell</span><span>Rings at column 60</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid rgba(0,0,0,.08);font:14px var(--sans)"><span style="color:var(--ink-3)">Strikes</span><span class="odo"><span>0</span><span>1</span><span>2</span><span>4</span><span>0</span><span class="last">8</span></span></div>
+        </div>
+      </div>
+      <div style="position:absolute;left:24px;right:24px;bottom:40px;display:flex;gap:10px">
+        <div class="btn" style="flex:1;background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1.5px rgba(26,25,23,.2)"><span class="dot" style="margin-right:9px"></span>In your keyboard</div>
+      </div>
+      <div class="homebar"></div>
+    </div></div>
+    <figcaption><div class="n">05 · Picked up</div><h3>A museum label, not a settings page.</h3>
+      <p>Tap an object and it comes forward. The details read like a placard: where the sound came from, what it does, how much you've used it. Each theme gets its own facts (the bell, the switch type, and so on), which is a cheap way to make each one feel crafted.</p></figcaption>
+  </figure>
+
+  <!-- 6 · Sealed / paywall -->
+  <figure>
+    <div class="phone"><div class="screen" style="background:#1c1a17">
+      <div class="island"></div>
+      <div class="status dark"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div class="spot" style="left:-40px;right:-40px;top:0;height:560px;background:radial-gradient(45% 60% at 50% 0%,rgba(255,236,200,.42),rgba(255,236,200,0) 100%)"></div>
+      <div style="position:absolute;right:20px;top:62px;width:36px;height:36px;border-radius:18px;background:rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center;color:#f3eee4;font:400 18px var(--sans)">×</div>
+      <div class="box" style="left:95px;width:200px;top:130px;height:150px">
+        <div class="lid" style="height:30px"></div><div class="tape"></div>
+        <div class="label" style="left:18px;top:52px;width:108px">
+          <div style="font:700 7px/1 var(--mono);letter-spacing:.16em;color:var(--ink-3)">CLACK · NO. 02</div>
+          <div style="font:400 17px/1.05 var(--serif);margin-top:4px">Mechanical</div>
+          <div style="font:400 8px/1.3 var(--mono);color:var(--ink-3);margin-top:4px">Cream caps, c. 1985<br>Clicky switches</div>
+        </div>
+      </div>
+      <div style="position:absolute;left:88px;width:214px;top:282px;height:22px;border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.55),transparent)"></div>
+      <!-- sound preview -->
+      <div style="position:absolute;left:0;right:0;top:318px;display:flex;justify-content:center">
+        <div style="display:flex;align-items:center;gap:10px;height:38px;padding:0 16px 0 6px;border-radius:19px;background:rgba(255,255,255,.08);color:#f3eee4;font:600 14px var(--sans)">
+          <span style="width:28px;height:28px;border-radius:14px;background:var(--cream);color:var(--ink);display:flex;align-items:center;justify-content:center;font-size:11px">▶</span>Hear it through the box
+        </div>
+      </div>
+      <div style="position:absolute;left:28px;right:28px;top:396px;color:#f3eee4">
+        <div class="t-eyebrow" style="color:#9b9384">Clack Pro</div>
+        <div class="t-h1" style="margin-top:12px;color:#f3eee4;font-size:32px">Open every box<br>on the shelf.</div>
+        <div style="margin-top:20px;display:flex;flex-direction:column;gap:12px;font:15px/1.35 var(--sans);color:#cfc8ba">
+          <div style="display:flex;gap:12px"><span style="color:var(--brass-1)">◆</span>Every keyboard on the shelf today</div>
+          <div style="display:flex;gap:12px"><span style="color:var(--brass-1)">◆</span>Every box that leaves the workshop</div>
+          <div style="display:flex;gap:12px"><span style="color:var(--brass-1)">◆</span>Send pages with sound, without the stamp</div>
+        </div>
+      </div>
+      <div style="position:absolute;left:24px;right:24px;bottom:40px">
+        <div class="btn light">Break the seal</div>
+        <div style="text-align:center;font:12px var(--sans);color:#8d8678;margin-top:12px">Price from the App Store · Restore</div>
+      </div>
+      <div class="homebar" style="color:#f3eee4"></div>
+    </div></div>
+    <figcaption><div class="n">06 · Sealed box</div><h3>The paywall is the box.</h3>
+      <p>Tapping a sealed box brings it forward. You can hear it muffled through the cardboard, then "Break the seal". It's built as a Superwall surface so the copy and offer can change without a release. The pitch is the whole shelf, including what's still in the workshop.</p></figcaption>
+  </figure>
+
+  <!-- 7 · Paper -->
+  <figure>
+    <div class="phone"><div class="screen" style="background:#d9d4cb">
+      <div class="island"></div>
+      <div class="status"><span>9:41</span><span class="icons"><span>●●●</span><span class="bat"></span></span></div>
+      <div style="position:absolute;left:20px;right:20px;top:62px;display:flex;justify-content:space-between;align-items:center">
+        <div class="icon-btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1a1917" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+        <div style="display:flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:20px;background:var(--ink);color:var(--cream);font:600 15px var(--sans)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#f1ead8" stroke-width="2.4" stroke-linecap="round"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg>Send
+        </div>
+      </div>
+      <!-- sheet -->
+      <div style="position:absolute;left:22px;right:22px;top:118px;height:300px;background:#fbf9f4;box-shadow:0 20px 40px -16px rgba(40,30,20,.4);padding:28px 26px;overflow:hidden">
+        <div style="position:absolute;left:0;right:0;top:0;height:16px;background:linear-gradient(180deg,rgba(0,0,0,.06),transparent)"></div>
+        <div id="paper" style="font:400 18px/1.55 var(--tw);color:#24211e;white-space:pre-wrap;word-break:break-word">Dear Sam,
+thank you for the records. </div>
+        <div style="position:absolute;right:18px;bottom:16px;font:700 8px/1 var(--mono);letter-spacing:.16em;color:var(--ink-3)">TYPED ON CLACK · NO. 01</div>
+      </div>
+      <div style="position:absolute;left:0;right:0;top:432px;display:flex;justify-content:center;gap:8px">
+        <span class="chip" style="background:var(--ink);color:var(--cream)">Clip with sound</span><span class="chip">Page</span>
+      </div>
+      <!-- the real keyboard -->
+      <div style="position:absolute;left:0;right:0;bottom:0;height:330px;background:linear-gradient(180deg,rgba(236,233,227,.92),rgba(224,221,214,.96));backdrop-filter:blur(20px);border-radius:28px 28px 0 0;box-shadow:0 -1px 0 rgba(255,255,255,.7) inset">
+        <div class="kb" id="kb-full" style="position:absolute;left:0;right:0;top:18px;height:235px"></div>
+        <div style="position:absolute;left:26px;bottom:30px;font-size:22px;opacity:.8">🌐</div>
+        <div style="position:absolute;right:28px;bottom:30px"><svg width="16" height="24" viewBox="0 0 16 24" fill="none" stroke="#1a1917" stroke-width="2" stroke-linecap="round"><rect x="4" y="1" width="8" height="14" rx="4"/><path d="M1 11a7 7 0 0014 0M8 18v4"/></svg></div>
+      </div>
+      <div class="homebar"></div>
+    </div></div>
+    <figcaption><div class="n">07 · Paper</div><h3>The reason to come back, and the growth loop.</h3>
+      <p>Type a note on your keyboard, then send it as a short clip with the real sound, or as a page. Every clip carries a small "Typed on Clack" mark. That's your organic social, built into the product. <b style="color:#e8e1d3">Type on this keyboard: it writes onto the paper.</b></p></figcaption>
+  </figure>
+</div>
+
+<script>
+const R = "../../Clack/ClackKit/Resources/";
+const pools = {key:[...Array(10).keys()].map(i=>`tw_key_${i}.wav`), space:["tw_space_0.wav","tw_space_1.wav","tw_space_2.wav"],
+  delete:["tw_delete_0.wav","tw_delete_1.wav","tw_delete_2.wav"], shift:["tw_shift_0.wav","tw_shift_1.wav","tw_shift_2.wav"],
+  ret:["tw_return_0.wav"], bell:["tw_bell_0.wav"]};
+function play(kind){const p=pools[kind]||pools.key;const a=new Audio(R+p[Math.floor(Math.random()*p.length)]);a.volume=.9;a.play().catch(()=>{})}
+
+/* Build a typewriter keyboard from the real renders.
+   rows: array of arrays of {l, w, kind, red}. d = face diameter in px. The render's face is ~56% of the image. */
+function build(el, rows, {d, gapX, gapY, bars, stagger=0, legend=0.46, onKey}){
+  const W = el.clientWidth, img = d/0.567, off=(img-d)/2;
+  const rowW = r => r.reduce((s,k)=>s+(k.w||1)*d+gapX,0)-gapX;
+  const maxW = Math.max(...rows.map(rowW));
+  const top0 = bars ? d*1.25 : 0;
+  rows.forEach((r,ri)=>{
+    let x = (W - rowW(r))/2 + (stagger? (ri-(rows.length-1)/2)*stagger : 0);
+    const y = top0 + ri*(d+gapY);
+    r.forEach(k=>{
+      const w=(k.w||1)*d;
+      if(bars && ri===0){
+        const b=document.createElement('div');b.className='bar';
+        const bh=d*1.9, bw=bh*96/276;
+        b.style.cssText=`left:${x+w/2-bw/2}px;top:${y+d/2-bh}px;width:${bw}px;height:${bh}px;z-index:0`;
+        el.appendChild(b); k._bar=b;
+      }
+      const key=document.createElement('div');
+      key.className='key'+(k.red?' red':'')+(w>d*1.05?' pill':'');
+      key.style.cssText=`left:${x-off}px;top:${y-off}px;width:${w+2*off}px;height:${img}px;z-index:${2+ri}`;
+      key.style.setProperty('--half', `${img/2}px`);
+      key.innerHTML=`<div class="cap"></div><div class="lg" style="top:${off}px;height:${d}px;font-size:${d*legend}px">${k.l}</div>`;
+      const down=()=>{key.classList.add('down');const lg=key.querySelector('.lg');lg.style.transform=`translateY(${d*0.05}px)`;
+        play(k.kind||'key');
+        if(bars){const b=k._bar||el.querySelectorAll('.bar')[Math.floor(Math.random()*10)];if(b){b.classList.add('strike');setTimeout(()=>b.classList.remove('strike'),110)}}
+        onKey&&onKey(k)};
+      const up=()=>{key.classList.remove('down');key.querySelector('.lg').style.transform=''};
+      key.addEventListener('pointerdown',e=>{e.preventDefault();down()});
+      key.addEventListener('pointerup',up);key.addEventListener('pointerleave',up);
+      el.appendChild(key);
+      x+=w+gapX;
+    });
+  });
+}
+const L = s => [...s].map(c=>({l:c.toUpperCase(), v:c}));
+const letters = [L("qwertyuiop"),L("asdfghjkl"),L("zxcvbnm")];
+
+build(document.getElementById('kb-unbox'), [L("qwertyuiop"),L("asdfghjkl"),[...L("zxcvbnm"),{l:"⌫",kind:"delete",red:true}]],
+  {d:27,gapX:6,gapY:5,bars:true,stagger:6,legend:.48});
+build(document.getElementById('kb-shelf'), [L("qwertyuiop"),L("asdfghjkl"),[...L("zxcvbnm"),{l:"⌫",kind:"delete",red:true}]],
+  {d:24,gapX:6,gapY:4,bars:true,stagger:6,legend:.48});
+build(document.getElementById('kb-detail'), [L("12345"),L("clack"),[{l:"⇧",kind:"shift"},{l:"",w:2.6,kind:"space"},{l:"⌫",kind:"delete",red:true}]],
+  {d:44,gapX:10,gapY:8,bars:true,legend:.42});
+
+/* full working keyboard on the Paper screen */
+const paper=document.getElementById('paper'); let col=paper.textContent.split('\n').pop().length, shift=false;
+const caret='<span class="caret"></span>';
+function render(){paper.innerHTML=paper.dataset.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+caret}
+paper.dataset.t=paper.textContent; render();
+function type(k){
+  let t=paper.dataset.t;
+  if(k.kind==='delete'){t=t.slice(0,-1)}
+  else if(k.kind==='shift'){shift=!shift;return}
+  else if(k.kind==='ret'){t+='\n';col=0}
+  else if(k.kind==='space'){t+=' ';col++}
+  else if(k.v){t+=shift?k.v.toUpperCase():k.v;col++;shift=false}
+  if(col===60) play('bell');
+  paper.dataset.t=t; render();
+}
+build(document.getElementById('kb-full'), [
+  L("qwertyuiop"), L("asdfghjkl"),
+  [{l:"⇧",w:1.45,kind:"shift"},...L("zxcvbnm"),{l:"⌫",w:1.45,kind:"delete",red:true}],
+  [{l:"123",w:2.1,kind:"key"},{l:"",w:5.3,kind:"space"},{l:"return",w:2.4,kind:"ret"}]
+].map(r=>r.map(k=>k.l.length===1&&/[A-Z]/.test(k.l)?{...k,l:k.l.toLowerCase()}:k)),
+  {d:30.5,gapX:5.6,gapY:22,bars:false,legend:.5,onKey:type});
+document.querySelectorAll('#kb-full .key .lg').forEach(lg=>{ if(lg.textContent==='return'||lg.textContent==='123') lg.style.fontSize='14px' });
+</script>
+</body>
+</html>

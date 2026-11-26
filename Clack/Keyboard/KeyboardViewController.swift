@@ -1,4 +1,5 @@
 import UIKit
+import ClackKit
 
 final class KeyboardViewController: UIInputViewController {
     private var engine: KeyboardEngine!

@@ -34,7 +34,7 @@ final class SoundEngine {
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
-        let bundle = Bundle(for: SoundEngine.self)
+        let bundle = Bundle.clackKit
         var format: AVAudioFormat?
         for (cls, names) in Self.files {
             buffers[cls] = names.compactMap { name in

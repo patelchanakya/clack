@@ -22,8 +22,6 @@ targets:
     platform: iOS
     sources:
       - App
-      # the keyboard itself lives only in the extension; the app shares just setup status
-      - Shared/SetupStatus.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack
@@ -38,12 +36,15 @@ targets:
           - group.com.callingmoonshots.clack
     dependencies:
       - target: ClackKeyboard
+      - target: ClackKit
   ClackKeyboard:
     type: app-extension
     platform: iOS
     sources:
       - Keyboard
-      - Shared
+    dependencies:
+      - target: ClackKit
+        embed: false
     entitlements:
       path: Keyboard/ClackKeyboard.entitlements
       properties:
@@ -67,3 +68,40 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack.keyboard
         TARGETED_DEVICE_FAMILY: "1"
+  ClackKit:
+    type: framework
+    platform: iOS
+    sources:
+      - ClackKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack.kit
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        TARGETED_DEVICE_FAMILY: "1"
+  ClackKitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - ClackKitTests
+    dependencies:
+      - target: ClackKit
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack.kittests
+schemes:
+  Clack:
+    build:
+      targets:
+        Clack: all
+        ClackKeyboard: all
+    run:
+      config: Debug
+  ClackKit:
+    build:
+      targets:
+        ClackKit: all
+    test:
+      targets:
+        - ClackKitTests

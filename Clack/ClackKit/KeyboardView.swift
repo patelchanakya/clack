@@ -174,9 +174,9 @@ protocol KeyboardViewDelegate: AnyObject {
     func keyUp(_ key: KeySpec)
 }
 
-final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
+public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     weak var delegate: KeyboardViewDelegate?
-    var enableInputClicksWhenVisible: Bool { true }
+    public var enableInputClicksWhenVisible: Bool { true }
 
     private let plate = PlateView()
     private var bars: [UIImageView] = []
@@ -192,7 +192,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
 
     /// What the host app asked for (Spotlight and some apps force dark). `.default`
     /// means "follow the phone's light/dark setting".
-    var requestedAppearance: UIKeyboardAppearance = .default { didSet { applyAppearance() } }
+    public var requestedAppearance: UIKeyboardAppearance = .default { didSet { applyAppearance() } }
     private var isDark: Bool?
 
     private func resolvedDark() -> Bool {
@@ -203,7 +203,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
     }
 
-    func refreshAppearance() { applyAppearance() }
+    public func refreshAppearance() { applyAppearance() }
 
     private func applyAppearance() {
         let dark = resolvedDark()
@@ -243,9 +243,9 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         applyAppearance()
     }
 
-    required init?(coder: NSCoder) { fatalError() }
+    public required init?(coder: NSCoder) { fatalError() }
 
-    override func didMoveToWindow() {
+    public override func didMoveToWindow() {
         super.didMoveToWindow()
         disableSystemGestureDelays()
 
@@ -254,7 +254,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     /// iOS holds back touches near the screen edges while it decides whether they
     /// are system gestures, which makes Q, A, P, L and delete feel late. Keyboards
     /// must not wait for that.
-    func disableSystemGestureDelays() {
+    public func disableSystemGestureDelays() {
         var v: UIView? = self
         while let cur = v {
             cur.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
@@ -265,7 +265,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
 
     /// Same height as Apple's keyboard (measured on iOS 27 iPhones), so switching
     /// between them never resizes the panel and the host app never jumps.
-    static func height(forWidth w: CGFloat) -> CGFloat {
+    public static func height(forWidth w: CGFloat) -> CGFloat {
         w >= 385 ? 225 : 216
     }
 
@@ -344,7 +344,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         return out
     }
 
-    override func layoutSubviews() {
+    public override func layoutSubviews() {
         super.layoutSubviews()
         if plate.frame != bounds { plate.frame = bounds }   // height can change without width
         // laid out at the real width before the first frame, so the panel never shows empty
@@ -436,7 +436,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     /// Keys strike on touch-down, like a typewriter: the letter, sound, haptic and
     /// typebar all happen the instant the finger lands, and a touch the system later
     /// cancels can never lose a letter. Only the globe acts on release (iOS convention).
-    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         #if CLACK_PERF
         let t0 = CACurrentMediaTime(); defer { NSLog("CLACKPERF down %.2f ms", (CACurrentMediaTime() - t0) * 1000) }
         #endif
@@ -454,9 +454,9 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
     }
 
-    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+    public override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
 
-    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         #if CLACK_PERF
         let t0 = CACurrentMediaTime(); defer { NSLog("CLACKPERF up %.2f ms", (CACurrentMediaTime() - t0) * 1000) }
         #endif
@@ -469,7 +469,7 @@ final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         }
     }
 
-    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+    public override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         for t in touches {
             let id = ObjectIdentifier(t)
             guard let k = tracked.removeValue(forKey: id) else { continue }
