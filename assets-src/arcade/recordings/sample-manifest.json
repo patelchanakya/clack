@@ -1,0 +1,99 @@
+{
+ "ar_key_0": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 30.752,
+  "centroid": 5853
+ },
+ "ar_key_1": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 12.249,
+  "centroid": 5872
+ },
+ "ar_key_2": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 13.592,
+  "centroid": 5969
+ },
+ "ar_key_3": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 26.568,
+  "centroid": 6011
+ },
+ "ar_key_4": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 19.378,
+  "centroid": 6149
+ },
+ "ar_key_5": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 16.267,
+  "centroid": 6178
+ },
+ "ar_key_6": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 17.948,
+  "centroid": 6334
+ },
+ "ar_key_7": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 21.445,
+  "centroid": 6415
+ },
+ "ar_key_8": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 15.422,
+  "centroid": 6587
+ },
+ "ar_key_9": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 14.489,
+  "centroid": 7482
+ },
+ "ar_shift_0": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 33.658,
+  "semitones_down": 1
+ },
+ "ar_shift_1": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 36.534,
+  "semitones_down": 1
+ },
+ "ar_shift_2": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 38.149,
+  "semitones_down": 1
+ },
+ "ar_delete_0": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 3.019,
+  "semitones_down": 2
+ },
+ "ar_delete_1": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 7.322,
+  "semitones_down": 2
+ },
+ "ar_delete_2": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 9.17,
+  "semitones_down": 2
+ },
+ "ar_space_0": {
+  "src": "131306-bicko-bigmack-microswitch.mp3",
+  "t": 0.265
+ },
+ "ar_space_1": {
+  "src": "131306-bicko-bigmack-microswitch.mp3",
+  "t": 0.592
+ },
+ "ar_space_2": {
+  "src": "737421-sadiquecat-arcade-button-presses.mp3",
+  "t": 10.638,
+  "semitones_down": 4
+ },
+ "ar_return_0": {
+  "src": "637369-kyles-coin-in-jukebox-slot.mp3",
+  "t": 0.011
+ }
+}

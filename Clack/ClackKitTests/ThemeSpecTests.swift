@@ -21,6 +21,21 @@ struct ThemeSpecTests {
         #expect(s.mechanism == .plate)
     }
 
+    @Test func arcadeValues() {
+        let s = ThemeSpec.spec(.arcade)
+        #expect(s.number == 4)
+        #expect(s.name == "Arcade")
+        #expect(!s.isFree)
+        #expect(s.assetPrefix == "ar")
+        #expect(s.mechanism == .panel)
+        #expect(!s.hasBell)
+    }
+
+    @Test func catalogueNumbersUnique() {
+        let n = ThemeSpec.all.map(\.number)
+        #expect(Set(n).count == n.count)
+    }
+
     @Test func bell() {
         #expect(ThemeSpec.spec(.typewriter).hasBell)
         #expect(!ThemeSpec.spec(.mechanical).hasBell)

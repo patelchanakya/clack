@@ -8,6 +8,8 @@ struct SoundEngineTests {
 
     @Test func mechanicalFilesExist() { expectFiles(.mechanical) }
 
+    @Test func arcadeFilesExist() { expectFiles(.arcade) }
+
     @Test func modeCategory() {
         #expect(SoundEngine.category(for: .keyboard) == .ambient)
         #expect(SoundEngine.category(for: .app) == .playback)

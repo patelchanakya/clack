@@ -7,11 +7,11 @@ public enum Brand {
 }
 
 public enum ThemeID: String, CaseIterable, Codable, Sendable {
-    case typewriter, mechanical
+    case typewriter, mechanical, arcade
 }
 
-/// What stands behind the keys.
-public enum Mechanism: Sendable { case typebars, plate }
+/// What stands behind the keys. `panel`: an arcade control panel deck (ArcadePanel.swift).
+public enum Mechanism: Sendable { case typebars, plate, panel }
 
 public enum KeyCapStyle: Sendable { case round, square }
 
@@ -57,6 +57,13 @@ public struct ThemeSpec: Sendable {
                              legendFontName: "Futura-Medium", paperFontName: "Menlo-Regular",
                              placard: [PlacardRow(label: "Sound", value: "Recorded clicky switches"),
                                        PlacardRow(label: "Caps", value: "Cream and grey, c. 1985")])
+        case .arcade:
+            // No. 03 is the Cash Register (built in parallel)
+            return ThemeSpec(id: .arcade, number: 4, name: "Arcade", isFree: false, assetPrefix: "ar",
+                             keyShape: .round, mechanism: .panel,
+                             legendFontName: "AvenirNextCondensed-Heavy", paperFontName: "Menlo-Bold",
+                             placard: [PlacardRow(label: "Sound", value: "Recorded arcade microswitches"),
+                                       PlacardRow(label: "Buttons", value: "Lit from inside, c. 1989")])
         }
     }
 
