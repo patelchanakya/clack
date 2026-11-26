@@ -42,8 +42,13 @@ struct ArcadeTests {
         v.configure(page: .letters, showGlobe: false) { _ in ("a", nil) }
         v.setRenderer(.shared(.arcade))
         v.layoutIfNeeded()
-        let withPanel = v.subviews.count
         v.setRenderer(.shared(.typewriter))
-        #expect(v.subviews.count == withPanel - 2)
+        v.layoutIfNeeded()
+        // same views as a keyboard that was never arcade: the panel's two layers are gone
+        let fresh = KeyboardView(width: 402)
+        fresh.configure(page: .letters, showGlobe: false) { _ in ("a", nil) }
+        fresh.setRenderer(.shared(.typewriter))
+        fresh.layoutIfNeeded()
+        #expect(v.subviews.count == fresh.subviews.count)
     }
 }

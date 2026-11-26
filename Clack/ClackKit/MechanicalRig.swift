@@ -553,7 +553,7 @@ final class MechanicalRig {
 }
 
 /// Small deterministic generator, so each cap's character is the same every launch.
-struct SplitMix {
+private struct SplitMix {
     var state: UInt64
     init(seed: UInt64) { state = seed }
     mutating func next() -> UInt64 {

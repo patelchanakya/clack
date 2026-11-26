@@ -999,7 +999,7 @@ final class TypewriterRig: UIView, KeyboardRig {
 }
 
 /// Small deterministic generator so every key's variation is stable between launches.
-struct SplitMix {
+private struct SplitMix {
     private var s: UInt64
     init(seed: UInt64) { s = seed &+ 0x9E37_79B9_7F4A_7C15 }
     mutating func next() -> Double {
