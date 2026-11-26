@@ -1,0 +1,164 @@
+import UIKit
+
+/// Pre-rendered Blender assets. Every key image is rendered at `ppu` pixels per
+/// Blender unit, with the key face 2 units across and `margin` units of shadow room
+/// on each side.
+///
+/// Performance contract (applies to every future theme): nothing on the key-press
+/// path decodes, scales or allocates images. Sources are decoded once; per-size
+/// images are resampled once per layout and cached; legends are pre-rendered.
+final class TypewriterTheme {
+    static let shared = TypewriterTheme()
+
+    let ppu: CGFloat = 120
+    let margin: CGFloat = 0.8          // units of shadow room around each key face
+    let pressDrop: CGFloat = 0.044     // units the face moves down on screen when pressed
+
+    private let sources: [String: CGImage]
+
+    let legend = UIColor(red: 0.94, green: 0.91, blue: 0.83, alpha: 1)
+
+    /// Everything a theme may vary between light and dark keyboards.
+    ///
+    /// Design contract for every theme: never paint an opaque background. iOS draws
+    /// the keyboard's glass panel (rounded corners, wallpaper tint, light or dark to
+    /// match the app); a theme draws only its objects on top, plus at most a faint
+    /// tint, so it sits correctly in every app and both appearances.
+    struct Palette {
+        let tint: UIColor          // optional wash over the system glass; any tint shows a seam
+                                   // against the glass above the view, so themes use .clear
+        let leverCore: UIColor
+        let leverHighlight: UIColor
+        let leverShadow: UIColor
+        let barLift: CGFloat       // lightens dark-metal typebars so they read on dark glass
+    }
+
+    func palette(dark: Bool) -> Palette {
+        dark
+            ? Palette(tint: .clear,
+                      leverCore: UIColor(white: 0.36, alpha: 1),
+                      leverHighlight: UIColor(white: 0.78, alpha: 0.7),
+                      leverShadow: UIColor(white: 0, alpha: 0.35),
+                      barLift: 0.32)
+            : Palette(tint: .clear,
+                      leverCore: UIColor(white: 0.12, alpha: 1),
+                      leverHighlight: UIColor(white: 0.55, alpha: 0.8),
+                      leverShadow: UIColor(white: 0, alpha: 0.12),
+                      barLift: 0)
+    }
+
+    struct KeyImages {
+        let up: UIImage, down: UIImage, glintUp: UIImage, glintDown: UIImage
+    }
+
+    private var keyCache: [String: KeyImages] = [:]
+    private var legendCache: [String: UIImage] = [:]
+    private var barCache: [String: UIImage] = [:]
+
+    private init() {
+        var s: [String: CGImage] = [:]
+        let names = ["key_round_black_up", "key_round_black_down", "key_round_red_up", "key_round_red_down",
+                     "key_round_black_up_glint", "key_round_black_down_glint", "key_round_red_up_glint",
+                     "key_round_red_down_glint", "typebar"]
+        let bundle = Bundle(for: TypewriterTheme.self)
+        for n in names {
+            guard let url = bundle.url(forResource: n, withExtension: "png"),
+                  let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+                  let img = CGImageSourceCreateImageAtIndex(src, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+            else { fatalError("missing asset \(n)") }
+            s[n] = img
+        }
+        sources = s
+    }
+
+    /// Resample a source to exactly the pixels it will occupy on screen, decoded.
+    private func resample(_ cg: CGImage, unit: CGFloat, screenScale: CGFloat) -> UIImage {
+        let pxPerUnit = unit * screenScale
+        let w = max(1, Int((CGFloat(cg.width) / ppu * pxPerUnit).rounded()))
+        let h = max(1, Int((CGFloat(cg.height) / ppu * pxPerUnit).rounded()))
+        guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            return UIImage(cgImage: cg, scale: ppu / unit, orientation: .up)
+        }
+        ctx.interpolationQuality = .high
+        ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return UIImage(cgImage: ctx.makeImage()!, scale: screenScale, orientation: .up)
+    }
+
+    /// All four images for a key at this size. Pills use the same images made
+    /// resizable: a circle stretched through its centre column is a capsule.
+    func keyImages(shape: KeyShape, red: Bool, unit: CGFloat, screenScale: CGFloat) -> KeyImages {
+        let key = "\(shape)-\(red)-\(Int((unit * 1000).rounded()))-\(screenScale)"
+        if let k = keyCache[key] { return k }
+        let c = red ? "red" : "black"
+        func img(_ name: String) -> UIImage {
+            let i = resample(sources[name]!, unit: unit, screenScale: screenScale)
+            guard shape == .pill else { return i }
+            let half = (i.size.width - 1 / i.scale) / 2
+            return i.resizableImage(withCapInsets: UIEdgeInsets(top: 0, left: half, bottom: 0, right: half), resizingMode: .stretch)
+        }
+        let k = KeyImages(up: img("key_round_\(c)_up"), down: img("key_round_\(c)_down"),
+                          glintUp: img("key_round_\(c)_up_glint"), glintDown: img("key_round_\(c)_down_glint"))
+        keyCache[key] = k
+        return k
+    }
+
+    func typebarImage(height: CGFloat, screenScale: CGFloat, lift: CGFloat) -> UIImage {
+        let k = "\(Int((height * screenScale).rounded()))-\(lift)"
+        if let b = barCache[k] { return b }
+        var b = resample(sources["typebar"]!, unit: height / 2.3, screenScale: screenScale)
+        if lift > 0 {
+            // brighten the metal (keeping its shape and alpha) so it reads on dark glass
+            let fmt = UIGraphicsImageRendererFormat()
+            fmt.scale = screenScale
+            let base = b
+            b = UIGraphicsImageRenderer(size: base.size, format: fmt).image { ctx in
+                base.draw(at: .zero)
+                UIColor(white: 1, alpha: lift).setFill()
+                ctx.fill(CGRect(origin: .zero, size: base.size), blendMode: .sourceAtop)
+            }
+        }
+        barCache[k] = b
+        return b
+    }
+
+    /// Legend glyph (text or SF Symbol) in key-legend colour with the inlay shadow
+    /// baked in, so no layer shadows (and no offscreen passes) are needed.
+    func legendImage(text: String?, symbol: String?, pointSize: CGFloat, font: UIFont, screenScale: CGFloat) -> UIImage? {
+        let key = "\(text ?? "")|\(symbol ?? "")|\(Int(pointSize * 10))|\(font.fontName)|\(screenScale)"
+        if let i = legendCache[key] { return i }
+        let shadow = NSShadow()
+        shadow.shadowColor = UIColor.black.withAlphaComponent(0.9)
+        shadow.shadowOffset = CGSize(width: 0, height: 0.8)
+        shadow.shadowBlurRadius = 1.0
+        var glyph: UIImage?
+        var size: CGSize = .zero
+        var attr: NSAttributedString?
+        if let symbol {
+            let cfg = UIImage.SymbolConfiguration(pointSize: pointSize, weight: .medium)
+            glyph = UIImage(systemName: symbol, withConfiguration: cfg)?.withTintColor(legend, renderingMode: .alwaysOriginal)
+            size = glyph?.size ?? .zero
+        } else if let text {
+            let a = NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: legend, .shadow: shadow])
+            attr = a
+            size = a.size()
+        }
+        guard size.width > 0 else { return nil }
+        let pad: CGFloat = 3
+        let fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = screenScale
+        let canvas = CGSize(width: ceil(size.width) + pad * 2, height: ceil(size.height) + pad * 2)
+        let img = UIGraphicsImageRenderer(size: canvas, format: fmt).image { ctx in
+            if let glyph {
+                ctx.cgContext.setShadow(offset: shadow.shadowOffset, blur: shadow.shadowBlurRadius,
+                                        color: UIColor.black.withAlphaComponent(0.9).cgColor)
+                glyph.draw(at: CGPoint(x: pad, y: pad))
+            } else {
+                attr?.draw(at: CGPoint(x: pad, y: pad))
+            }
+        }
+        legendCache[key] = img
+        return img
+    }
+}

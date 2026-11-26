@@ -1,0 +1,97 @@
+{
+ "tw_key_0": {
+  "src": "2835",
+  "t": 25.567,
+  "centroid": 6464
+ },
+ "tw_key_1": {
+  "src": "2835",
+  "t": 59.319,
+  "centroid": 6592
+ },
+ "tw_key_2": {
+  "src": "2835",
+  "t": 68.265,
+  "centroid": 6677
+ },
+ "tw_key_3": {
+  "src": "2835",
+  "t": 74.108,
+  "centroid": 6732
+ },
+ "tw_key_4": {
+  "src": "2835",
+  "t": 36.426,
+  "centroid": 6871
+ },
+ "tw_key_5": {
+  "src": "2835",
+  "t": 69.191,
+  "centroid": 6924
+ },
+ "tw_key_6": {
+  "src": "2836",
+  "t": 4.878,
+  "centroid": 6985
+ },
+ "tw_key_7": {
+  "src": "2835",
+  "t": 5.314,
+  "centroid": 7042
+ },
+ "tw_key_8": {
+  "src": "2835",
+  "t": 1.771,
+  "centroid": 7117
+ },
+ "tw_key_9": {
+  "src": "2835",
+  "t": 46.244,
+  "centroid": 7208
+ },
+ "tw_shift_0": {
+  "src": "2837",
+  "t": 4.307,
+  "centroid": 6702
+ },
+ "tw_shift_1": {
+  "src": "2837",
+  "t": 10.386,
+  "centroid": 6829
+ },
+ "tw_shift_2": {
+  "src": "2837",
+  "t": 5.798,
+  "centroid": 7015
+ },
+ "tw_space_0": {
+  "src": "2843",
+  "t": 0.086
+ },
+ "tw_space_1": {
+  "src": "2839",
+  "t": 2.734
+ },
+ "tw_space_2": {
+  "src": "2839",
+  "t": 4.186
+ },
+ "tw_delete_0": {
+  "src": "2839",
+  "t": 5.655
+ },
+ "tw_delete_1": {
+  "src": "2836",
+  "t": 0.762
+ },
+ "tw_delete_2": {
+  "src": "2836",
+  "t": 2.023
+ },
+ "tw_return_0": {
+  "src": "2837 lever + 2835 escapement clicks + 2837 strike"
+ },
+ "tw_bell_0": {
+  "src": "2845"
+ }
+}

@@ -1,0 +1,11 @@
+# Xcode / build output
+Clack/build/
+Clack/Clack.xcodeproj/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+# asset pipeline intermediates
+assets-src/typewriter/out/
+__pycache__/
+.DS_Store
+.superpowers/

@@ -1,0 +1,490 @@
+import UIKit
+
+// MARK: - Key view
+
+final class KeyView: UIView {
+    let spec: KeySpec
+    private let imageView = UIImageView()
+    private let legendView = UIImageView()
+    /// Window reflection on the glass dome, over the legend (legend sits under the glass).
+    private let glintView = UIImageView()
+    var faceFrame: CGRect = .zero
+    var hitFrame: CGRect = .zero
+    var leverX: CGFloat { faceFrame.midX }
+    private var unit: CGFloat = 1
+    private var images: TypewriterTheme.KeyImages?
+    private var legendKey = ""
+    private(set) var isPressed = false
+
+    init(spec: KeySpec) {
+        self.spec = spec
+        super.init(frame: .zero)
+        isUserInteractionEnabled = false
+        for v in [imageView, legendView, glintView] {
+            v.isUserInteractionEnabled = false
+            addSubview(v)
+        }
+        legendView.contentMode = .center
+        glintView.alpha = 0.8
+        isAccessibilityElement = true
+        accessibilityTraits = .keyboardKey
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// `face` is the key face rect in the keyboard's coordinates.
+    func layout(face: CGRect, unit: CGFloat, screenScale: CGFloat) {
+        let sizeChanged = face.size != faceFrame.size || unit != self.unit
+        self.unit = unit
+        faceFrame = face
+        let m = TypewriterTheme.shared.margin * unit
+        frame = face.insetBy(dx: -m, dy: -m)
+        imageView.frame = bounds
+        glintView.frame = bounds
+        guard sizeChanged || images == nil else { legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48); return }
+        images = TypewriterTheme.shared.keyImages(shape: spec.shape, red: spec.isRed, unit: unit, screenScale: screenScale)
+        legendKey = ""   // size changed: re-render legend on next setLegend
+        applyImages()
+        legendView.bounds = CGRect(x: 0, y: 0, width: face.width, height: face.height)
+        legendView.center = CGPoint(x: m + face.width / 2, y: m + face.height * 0.48)
+    }
+
+    /// Cheap when nothing changed: compares a key before touching any view.
+    func setLegend(text: String?, symbolName: String?, screenScale: CGFloat) {
+        let k = "\(text ?? "")|\(symbolName ?? "")"
+        guard k != legendKey, faceFrame.height > 0 else { return }
+        legendKey = k
+        accessibilityLabel = text ?? Self.spokenName(symbolName) ?? (spec.kind == .space ? "space" : nil)
+        let d = faceFrame.height
+        let pill = spec.width > 1.05
+        let size = symbolName != nil ? d * 0.42 : (pill ? d * 0.34 : d * 0.5)
+        legendView.image = TypewriterTheme.shared.legendImage(text: text, symbol: symbolName, pointSize: size,
+                                                              font: Self.legendFont(size: size), screenScale: screenScale)
+    }
+
+    /// Press is instant (the eye reads any delay as lag); release eases back over
+    /// a few frames like a spring-loaded key returning.
+    func setPressed(_ pressed: Bool) {
+        guard pressed != isPressed else { return }
+        isPressed = pressed
+        let drop = TypewriterTheme.shared.pressDrop * unit
+        if pressed {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            imageView.layer.removeAllAnimations()
+            glintView.layer.removeAllAnimations()
+            legendView.layer.removeAllAnimations()
+            applyImages()
+            legendView.transform = CGAffineTransform(translationX: 0, y: drop)
+            legendView.alpha = 0.88
+            CATransaction.commit()
+        } else {
+            let fade = CATransition()
+            fade.type = .fade
+            fade.duration = 0.07
+            imageView.layer.add(fade, forKey: "release")
+            glintView.layer.add(fade, forKey: "release")
+            applyImages()
+            UIView.animate(withDuration: 0.07, delay: 0, options: [.curveEaseOut, .allowUserInteraction, .beginFromCurrentState]) {
+                self.legendView.transform = .identity
+                self.legendView.alpha = 1
+            }
+        }
+    }
+
+    private func applyImages() {
+        guard let images else { return }
+        imageView.image = isPressed ? images.down : images.up
+        glintView.image = isPressed ? images.glintDown : images.glintUp
+    }
+
+    /// VoiceOver outlines the key face, not the shadow margin around it.
+    override var accessibilityFrame: CGRect {
+        get { guard let sv = superview else { return super.accessibilityFrame }
+              return UIAccessibility.convertToScreenCoordinates(faceFrame, in: sv) }
+        set { super.accessibilityFrame = newValue }
+    }
+
+    private static func spokenName(_ symbol: String?) -> String? {
+        switch symbol {
+        case "shift", "shift.fill": return "shift"
+        case "capslock.fill": return "caps lock"
+        case "delete.left": return "delete"
+        case "return": return "return"
+        case "globe": return "next keyboard"
+        default: return nil
+        }
+    }
+
+    static func legendFont(size: CGFloat) -> UIFont {
+        // A geometric face reads like vintage key legends; fall back to SF Rounded.
+        if let f = UIFont(name: "Futura-Medium", size: size) { return f }
+        let base = UIFont.systemFont(ofSize: size, weight: .medium)
+        if let d = base.fontDescriptor.withDesign(.rounded) { return UIFont(descriptor: d, size: size) }
+        return base
+    }
+}
+
+// MARK: - Mechanism layer: key levers over the system's keyboard glass
+
+private final class PlateView: UIView {
+    var levers: [(x: CGFloat, from: CGFloat, to: CGFloat)] = [] { didSet { setNeedsDisplay() } }
+    var palette = TypewriterTheme.shared.palette(dark: false) { didSet { setNeedsDisplay() } }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+        isOpaque = false            // the system glass must show through
+        backgroundColor = .clear
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func draw(_ rect: CGRect) {
+        guard let ctx = UIGraphicsGetCurrentContext() else { return }
+        ctx.setFillColor(palette.tint.cgColor)
+        ctx.fill(bounds)
+        // key levers: thin steel wires running back to the typebars
+        for l in levers {
+            ctx.setStrokeColor(palette.leverShadow.cgColor)
+            ctx.setLineWidth(2.6)
+            ctx.move(to: CGPoint(x: l.x + 1.6, y: l.from + 1))
+            ctx.addLine(to: CGPoint(x: l.x + 1.6, y: l.to + 1))
+            ctx.strokePath()
+            ctx.setStrokeColor(palette.leverCore.cgColor)
+            ctx.setLineWidth(1.8)
+            ctx.move(to: CGPoint(x: l.x, y: l.from))
+            ctx.addLine(to: CGPoint(x: l.x, y: l.to))
+            ctx.strokePath()
+            ctx.setStrokeColor(palette.leverHighlight.cgColor)
+            ctx.setLineWidth(0.5)
+            ctx.move(to: CGPoint(x: l.x - 0.45, y: l.from))
+            ctx.addLine(to: CGPoint(x: l.x - 0.45, y: l.to))
+            ctx.strokePath()
+        }
+    }
+}
+
+// MARK: - Keyboard view
+
+protocol KeyboardViewDelegate: AnyObject {
+    func keyDown(_ key: KeySpec)
+    func keyCommit(_ key: KeySpec)
+    func keyUp(_ key: KeySpec)
+}
+
+final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
+    weak var delegate: KeyboardViewDelegate?
+    var enableInputClicksWhenVisible: Bool { true }
+
+    private let plate = PlateView()
+    private var bars: [UIImageView] = []
+    /// Every page's keys are built once and kept; switching pages only toggles visibility.
+    private var pages: [KeyboardPage: (rows: [[KeySpec]], keys: [KeyView])] = [:]
+    private var keys: [KeyView] = []
+    private var rows: [[KeySpec]] = []
+    private(set) var page: KeyboardPage = .letters
+    private var showGlobe = false
+    private var lastSize: CGSize = .zero
+    private var legendProvider: ((KeySpec) -> (String?, String?))?
+    private var screenScale: CGFloat { window?.screen.scale ?? UIScreen.main.scale }
+
+    /// What the host app asked for (Spotlight and some apps force dark). `.default`
+    /// means "follow the phone's light/dark setting".
+    var requestedAppearance: UIKeyboardAppearance = .default { didSet { applyAppearance() } }
+    private var isDark: Bool?
+
+    private func resolvedDark() -> Bool {
+        switch requestedAppearance {
+        case .dark: return true
+        case .light: return false
+        default: return traitCollection.userInterfaceStyle == .dark
+        }
+    }
+
+    func refreshAppearance() { applyAppearance() }
+
+    private func applyAppearance() {
+        let dark = resolvedDark()
+        guard dark != isDark else { return }
+        isDark = dark
+        let pal = TypewriterTheme.shared.palette(dark: dark)
+        plate.palette = pal
+        if lastSize.width > 0 {
+            let img = TypewriterTheme.shared.typebarImage(height: metrics.barHeight, screenScale: screenScale, lift: pal.barLift)
+            bars.forEach { $0.image = img }
+        }
+    }
+
+    /// Active touches → key currently under that finger.
+    private var tracked: [ObjectIdentifier: KeyView] = [:]
+    /// Touches already committed by rollover (a newer touch landed first).
+    private var committed: Set<ObjectIdentifier> = []
+
+    static let barCount = 22
+
+    init(width: CGFloat = UIScreen.main.bounds.width) {
+        super.init(frame: CGRect(x: 0, y: 0, width: width, height: Self.height(forWidth: width)), inputViewStyle: .keyboard)
+        allowsSelfSizing = false
+        isMultipleTouchEnabled = true
+        isExclusiveTouch = false
+        addSubview(plate)
+        for _ in 0..<Self.barCount {
+            let b = UIImageView()
+            b.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
+            addSubview(b)
+            bars.append(b)
+        }
+        backgroundColor = .clear
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: KeyboardView, _: UITraitCollection) in
+            v.applyAppearance()
+        }
+        applyAppearance()
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        disableSystemGestureDelays()
+
+    }
+
+    /// iOS holds back touches near the screen edges while it decides whether they
+    /// are system gestures, which makes Q, A, P, L and delete feel late. Keyboards
+    /// must not wait for that.
+    func disableSystemGestureDelays() {
+        var v: UIView? = self
+        while let cur = v {
+            cur.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
+            v = cur.superview
+        }
+        window?.gestureRecognizers?.forEach { $0.delaysTouchesBegan = false }
+    }
+
+    /// Same height as Apple's keyboard (measured on iOS 27 iPhones), so switching
+    /// between them never resizes the panel and the host app never jumps.
+    static func height(forWidth w: CGFloat) -> CGFloat {
+        w >= 385 ? 225 : 216
+    }
+
+    private struct Metrics { let side, cell, d, pitch, firstRowY, barHeight: CGFloat }
+
+    private static func metrics(width w: CGFloat) -> Metrics {
+        let side: CGFloat = 3
+        let cell = (w - 2 * side) / KeyboardLayout.columns
+        let d = cell * 0.86
+        let h = height(forWidth: w)
+        let bottomPad: CGFloat = 10
+        let pitch = min(d * 1.24, (h - bottomPad - d / 2 - 6 - d * 1.3) / 3)
+        let firstRowY = h - bottomPad - d / 2 - 3 * pitch
+        return Metrics(side: side, cell: cell, d: d, pitch: pitch, firstRowY: firstRowY, barHeight: firstRowY - 6)
+    }
+
+    func configure(page: KeyboardPage, showGlobe: Bool, legends: @escaping (KeySpec) -> (String?, String?)) {
+        legendProvider = legends
+        if showGlobe != self.showGlobe || pages.isEmpty {
+            // layout set changed: rebuild every page once
+            self.showGlobe = showGlobe
+            cancelAllTouches()
+            pages.values.forEach { $0.keys.forEach { $0.removeFromSuperview() } }
+            pages = [:]
+            for p in [KeyboardPage.letters, .numbers, .symbols] {
+                let r = KeyboardLayout.rows(for: p, showGlobe: showGlobe)
+                let k = r.flatMap { $0.map { KeyView(spec: $0) } }
+                k.forEach { $0.isHidden = true; addSubview($0) }  // later rows on top: nearer the viewer
+                pages[p] = (r, k)
+            }
+            lastSize = .zero
+            self.page = page
+            showPage()
+            setNeedsLayout()
+            layoutIfNeeded()
+        } else if page != self.page {
+            cancelAllTouches()
+            self.page = page
+            showPage()
+        }
+        refreshLegends()
+    }
+
+    private func showPage() {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for (p, v) in pages { v.keys.forEach { $0.isHidden = p != page } }
+        rows = pages[page]?.rows ?? []
+        keys = pages[page]?.keys ?? []
+        plate.levers = levers(for: keys, rows: rows)
+        CATransaction.commit()
+    }
+
+    func refreshLegends() {
+        guard let legendProvider else { return }
+        let scale = screenScale
+        for k in keys {
+            let (text, sym) = legendProvider(k.spec)
+            k.setLegend(text: text, symbolName: sym, screenScale: scale)
+        }
+    }
+
+    private var metrics: Metrics { Self.metrics(width: bounds.width) }
+
+    private func levers(for keys: [KeyView], rows: [[KeySpec]]) -> [(x: CGFloat, from: CGFloat, to: CGFloat)] {
+        guard bounds.width > 0 else { return [] }
+        let m = metrics
+        var out: [(x: CGFloat, from: CGFloat, to: CGFloat)] = []
+        var idx = 0
+        for (r, row) in rows.enumerated() {
+            for spec in row {
+                let k = keys[idx]; idx += 1
+                if r > 0, case .char = spec.kind { out.append((k.faceFrame.midX, k.faceFrame.midY, m.firstRowY - m.d * 0.1)) }
+            }
+        }
+        return out
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if plate.frame != bounds { plate.frame = bounds }   // height can change without width
+        // laid out at the real width before the first frame, so the panel never shows empty
+        guard bounds.width != lastSize.width || lastSize == .zero, bounds.width > 0 else { return }
+        #if CLACK_PERF
+        let tl = CACurrentMediaTime(); defer { NSLog("CLACKPERF layout %.2f ms", (CACurrentMediaTime() - tl) * 1000) }
+        #endif
+        lastSize = bounds.size
+        let W = bounds.width
+        let m = metrics
+        let unit = m.d / 2
+        let scale = screenScale
+        plate.frame = bounds
+
+        // typebars: an arced row whose shanks disappear behind the first key row
+        let barImg = TypewriterTheme.shared.typebarImage(height: m.barHeight, screenScale: scale,
+                                                         lift: TypewriterTheme.shared.palette(dark: resolvedDark()).barLift)
+        let n = CGFloat(Self.barCount)
+        for (i, b) in bars.enumerated() {
+            b.image = barImg
+            b.bounds = CGRect(origin: .zero, size: barImg.size)
+            let t = (CGFloat(i) + 0.5) / n
+            let x = W * 0.07 + W * 0.86 * t
+            let arc = pow((t - 0.5) * 2, 2) * m.d * 0.28
+            b.center = CGPoint(x: x, y: m.firstRowY + arc)   // anchor is bottom-centre
+        }
+
+        for (_, pg) in pages {
+            var idx = 0
+            for (r, row) in pg.rows.enumerated() {
+                let units = row.reduce(0) { $0 + $1.width }
+                var x = m.side + (KeyboardLayout.columns - units) / 2 * m.cell
+                let cy = m.firstRowY + CGFloat(r) * m.pitch
+                let bandTop = r == 0 ? 0 : cy - m.pitch / 2
+                let bandBottom = r == pg.rows.count - 1 ? bounds.height : cy + m.pitch / 2
+                for (c, spec) in row.enumerated() {
+                    let k = pg.keys[idx]; idx += 1
+                    let cellW = spec.width * m.cell
+                    let faceW = cellW - (m.cell - m.d)
+                    let face = CGRect(x: x + (cellW - faceW) / 2, y: cy - m.d / 2, width: faceW, height: m.d)
+                    k.layout(face: face, unit: unit, screenScale: scale)
+                    let hx0 = c == 0 ? 0 : x
+                    let hx1 = c == row.count - 1 ? W : x + cellW
+                    k.hitFrame = CGRect(x: hx0, y: bandTop, width: hx1 - hx0, height: bandBottom - bandTop)
+                    x += cellW
+                }
+            }
+        }
+        plate.levers = levers(for: keys, rows: rows)
+        // visible page now; the other pages right after this frame, so a page
+        // switch never renders text and the keyboard's first frame stays fast
+        refreshLegends()
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let legendProvider = self.legendProvider else { return }
+            for (p, pg) in self.pages where p != self.page { for k in pg.keys {
+                let (text, sym) = legendProvider(k.spec)
+                k.setLegend(text: text, symbolName: sym, screenScale: scale)
+            } }
+        }
+    }
+
+    // MARK: typebar strike
+
+    func strikeTypebar(for key: KeyView) {
+        guard case .char = key.spec.kind, bounds.width > 0 else { return }
+        let W = bounds.width
+        let rowIndex = Int(((key.faceFrame.midY - metrics.firstRowY) / metrics.pitch).rounded())
+        var t = (key.leverX - W * 0.07) / (W * 0.86)
+        t += CGFloat(rowIndex) * 0.013   // neighbouring rows use different bars
+        let bar = bars[max(0, min(bars.count - 1, Int(t * CGFloat(bars.count))))]
+        // swing up toward the printing point at top centre, rebound, settle
+        let lean = (W / 2 - bar.center.x) / W
+        let strike = CATransform3DMakeAffineTransform(CGAffineTransform(rotationAngle: lean * 0.9).scaledBy(x: 1, y: 0.6))
+        let rebound = CATransform3DMakeAffineTransform(CGAffineTransform(rotationAngle: -lean * 0.12).scaledBy(x: 1, y: 1.04))
+        let a = CAKeyframeAnimation(keyPath: "transform")
+        a.values = [CATransform3DIdentity, strike, rebound, CATransform3DIdentity].map { NSValue(caTransform3D: $0) }
+        a.keyTimes = [0, 0.18, 0.55, 1]
+        a.timingFunctions = [CAMediaTimingFunction(name: .easeIn), CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+        a.duration = 0.26
+        bar.layer.add(a, forKey: "strike")
+    }
+
+    // MARK: touches
+
+    private func key(at p: CGPoint) -> KeyView? {
+        keys.first { $0.hitFrame.contains(p) }
+    }
+
+    /// Keys strike on touch-down, like a typewriter: the letter, sound, haptic and
+    /// typebar all happen the instant the finger lands, and a touch the system later
+    /// cancels can never lose a letter. Only the globe acts on release (iOS convention).
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        #if CLACK_PERF
+        let t0 = CACurrentMediaTime(); defer { NSLog("CLACKPERF down %.2f ms", (CACurrentMediaTime() - t0) * 1000) }
+        #endif
+        for t in touches {
+            guard let k = key(at: t.location(in: self)) else { continue }
+            let id = ObjectIdentifier(t)
+            tracked[id] = k
+            delegate?.keyDown(k.spec)     // sound + haptic first: audio has the longest path
+            k.setPressed(true)
+            strikeTypebar(for: k)
+            if k.spec.kind != .globe {
+                delegate?.keyCommit(k.spec)
+                committed.insert(id)
+            }
+        }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {}
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+        #if CLACK_PERF
+        let t0 = CACurrentMediaTime(); defer { NSLog("CLACKPERF up %.2f ms", (CACurrentMediaTime() - t0) * 1000) }
+        #endif
+        for t in touches {
+            let id = ObjectIdentifier(t)
+            guard let k = tracked.removeValue(forKey: id) else { continue }
+            k.setPressed(false)
+            if committed.remove(id) == nil { delegate?.keyCommit(k.spec) }
+            delegate?.keyUp(k.spec)
+        }
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
+        for t in touches {
+            let id = ObjectIdentifier(t)
+            guard let k = tracked.removeValue(forKey: id) else { continue }
+            committed.remove(id)
+            k.setPressed(false)
+            delegate?.keyUp(k.spec)
+        }
+    }
+
+    private func cancelAllTouches() {
+        for (_, k) in tracked {
+            k.setPressed(false)
+            delegate?.keyUp(k.spec)
+        }
+        tracked.removeAll()
+        committed.removeAll()
+    }
+}

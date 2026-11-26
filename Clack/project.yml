@@ -1,0 +1,69 @@
+name: Clack
+options:
+  bundleIdPrefix: com.callingmoonshots
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: RD8U2VP8FS
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+  configs:
+    Debug:
+      # timing logs for the perf harness: build with CLACK_PERF=1 to enable
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG $(CLACK_PERF_FLAG)
+targets:
+  Clack:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      # the keyboard itself lives only in the extension; the app shares just setup status
+      - Shared/SetupStatus.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Clack
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+    entitlements:
+      path: App/Clack.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.callingmoonshots.clack
+    dependencies:
+      - target: ClackKeyboard
+  ClackKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Shared
+    entitlements:
+      path: Keyboard/ClackKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.callingmoonshots.clack
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Clack
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.callingmoonshots.clack.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
