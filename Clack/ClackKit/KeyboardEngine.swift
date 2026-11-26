@@ -44,7 +44,7 @@ public final class KeyboardEngine: KeyboardViewDelegate {
     /// Typewriter margin bell: rings once as a line passes this column, like the
     /// real warning a few characters before the right margin. Re-arms on return.
     private let bellColumn = 60
-    private var column = 0
+    private var column = 0 { didSet { if column != oldValue { view.setCarriage(column: column) } } }
     private var bellArmed = true
     private var deleteCount = 0
     // A typewriter key is a hard, short strike: rigid for letters, weightier for
@@ -256,6 +256,7 @@ public final class KeyboardEngine: KeyboardViewDelegate {
             NSLog("CLACKPERF bell at column %d", column)
             #endif
             if useCustomSound { sound.play(.bell) }
+            view.ringBell()
         }
     }
 
