@@ -191,6 +191,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     /// The theme's images. Set before the first layout; `setRenderer` swaps themes.
     public private(set) var renderer: KeyRenderer = .shared(.typewriter)
     private var bars: [UIImageView] = []
+    /// The theme's moving machinery, if it has any (see `KeyboardRig`).
+    private var rig: KeyboardRig?
     /// Every page's keys are built once and kept; switching pages only toggles visibility.
     private var pages: [KeyboardPage: (rows: [[KeySpec]], keys: [KeyView])] = [:]
     private var keys: [KeyView] = []
@@ -226,6 +228,8 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             let img = renderer.typebarImage(height: metrics.barHeight, screenScale: screenScale, lift: pal.barLift)
             bars.forEach { $0.image = img }
         }
+        rig?.setDark(dark)
+        if lastSize.width > 0 { layoutRig() }
     }
 
     /// Switch themes. Off the press path: called when the keyboard appears.
@@ -233,6 +237,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         guard r !== renderer || pages.isEmpty else { return }
         renderer = r
         pages.values.forEach { $0.keys.forEach { $0.setRenderer(r) } }
+        installRig()
         isDark = nil
         applyAppearance()
         lastSize = .zero
@@ -262,10 +267,38 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: KeyboardView, _: UITraitCollection) in
             v.applyAppearance()
         }
+        installRig()
         applyAppearance()
     }
 
     public required init?(coder: NSCoder) { fatalError() }
+
+    private func installRig() {
+        rig?.tearDown()
+        pages.values.forEach { $0.keys.forEach { $0.layer.sublayerTransform = CATransform3DIdentity } }
+        rig = nil
+        guard renderer.theme == .typewriter else { return }
+        let r = TypewriterRig(renderer: renderer)
+        r.setDark(resolvedDark())
+        insertSubview(r, aboveSubview: plate)
+        rig = r
+    }
+
+    private func layoutRig() {
+        guard let rig, bounds.width > 0 else { return }
+        let m = metrics
+        rig.layout(RigGeometry(bounds: bounds, firstRowY: m.firstRowY, pitch: m.pitch, d: m.d, screenScale: screenScale),
+                   pages: Array(pages.values), visible: keys)
+    }
+
+    /// Carriage position in characters since the last return (typewriter scale).
+    public func setCarriage(column: Int) { rig?.setCarriage(column: column) }
+
+    var currentRig: KeyboardRig? { rig }
+    var allPages: [(rows: [[KeySpec]], keys: [KeyView])] { Array(pages.values) }
+
+    /// The margin bell rang.
+    public func ringBell() { rig?.ringBell() }
 
     public override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -361,17 +394,21 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
         for (p, v) in pages { v.keys.forEach { $0.isHidden = p != page } }
         rows = pages[page]?.rows ?? []
         keys = pages[page]?.keys ?? []
-        plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
+        plate.levers = hasTypebars && rig?.drawsTypebars != true ? levers(for: keys, rows: rows) : []
+        rig?.show(keys: keys)
         CATransaction.commit()
     }
 
     func refreshLegends() {
         guard let legendProvider else { return }
         let scale = screenScale
+        var shift = RigShift.off
         for k in keys {
             let (text, sym) = legendProvider(k.spec)
             k.setLegend(text: text, symbolName: sym, screenScale: scale)
+            if k.spec.kind == .shift { shift = sym == "capslock.fill" ? .locked : sym == "shift.fill" ? .once : .off }
         }
+        rig?.setShift(shift)
     }
 
     private var metrics: Metrics { Self.metrics(width: bounds.width, typebars: hasTypebars) }
@@ -439,8 +476,10 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
                 }
             }
         }
-        plate.levers = hasTypebars ? levers(for: keys, rows: rows) : []
-        bars.forEach { $0.isHidden = !hasTypebars }
+        let rigBars = rig?.drawsTypebars == true
+        plate.levers = hasTypebars && !rigBars ? levers(for: keys, rows: rows) : []
+        bars.forEach { $0.isHidden = !hasTypebars || rigBars }
+        layoutRig()
         // visible page now; the other pages right after this frame, so a page
         // switch never renders text and the keyboard's first frame stays fast
         refreshLegends()
@@ -456,7 +495,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     // MARK: typebar strike
 
     func strikeTypebar(for key: KeyView) {
-        guard case .char = key.spec.kind, bounds.width > 0, hasTypebars else { return }
+        guard case .char = key.spec.kind, bounds.width > 0, hasTypebars, rig?.drawsTypebars != true else { return }
         let W = bounds.width
         let rowIndex = Int(((key.faceFrame.midY - metrics.firstRowY) / metrics.pitch).rounded())
         var t = (key.leverX - W * 0.07) / (W * 0.86)
@@ -493,6 +532,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             tracked[id] = k
             delegate?.keyDown(k.spec)     // sound + haptic first: audio has the longest path
             k.setPressed(true)
+            rig?.press(k, at: t.location(in: k))
             strikeTypebar(for: k)
             if k.spec.kind != .globe {
                 delegate?.keyCommit(k.spec)
@@ -511,6 +551,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             let id = ObjectIdentifier(t)
             guard let k = tracked.removeValue(forKey: id) else { continue }
             k.setPressed(false)
+            rig?.release(k)
             if committed.remove(id) == nil { delegate?.keyCommit(k.spec) }
             delegate?.keyUp(k.spec)
         }
@@ -522,6 +563,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
             guard let k = tracked.removeValue(forKey: id) else { continue }
             committed.remove(id)
             k.setPressed(false)
+            rig?.release(k)
             delegate?.keyUp(k.spec)
         }
     }
@@ -529,6 +571,7 @@ public final class KeyboardView: UIInputView, UIInputViewAudioFeedback {
     private func cancelAllTouches() {
         for (_, k) in tracked {
             k.setPressed(false)
+            rig?.release(k)
             delegate?.keyUp(k.spec)
         }
         tracked.removeAll()
