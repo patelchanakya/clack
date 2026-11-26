@@ -3,6 +3,9 @@ import sys, glob, os
 import numpy as np
 from PIL import Image
 d, out = sys.argv[1], sys.argv[2]
+# optional shadow strength and ceiling (defaults are the Typewriter/Mechanical look)
+GAIN = float(sys.argv[3]) if len(sys.argv) > 3 else 2.2
+CAP = float(sys.argv[4]) if len(sys.argv) > 4 else 0.62
 os.makedirs(out, exist_ok=True)
 for lit in sorted(glob.glob(f"{d}/*_lit.png")):
     base = lit[:-8]
@@ -10,7 +13,7 @@ for lit in sorted(glob.glob(f"{d}/*_lit.png")):
     B = np.asarray(Image.open(base + "_bare.png").convert("RGB"), dtype=np.float32).mean(2)
     O = np.asarray(Image.open(base + "_obj.png").convert("RGBA"), dtype=np.float32) / 255
     sh = np.clip(1 - L / np.maximum(B, 1), 0, 1)
-    sh = np.clip(sh * 2.2, 0, 0.62) ** 0.9
+    sh = np.clip(sh * GAIN, 0, CAP) ** 0.9
     a = O[..., 3:4]
     rgb = O[..., :3] * a  # premultiplied subject over black shadow
     alpha = a + sh[..., None] * (1 - a)

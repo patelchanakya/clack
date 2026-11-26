@@ -272,13 +272,14 @@ final class MechanicalRig {
     // MARK: layout
 
     /// `capImage`: the cap as rendered (the rig ages it per key).
-    func layout(face: CGRect, margin m: CGFloat, unit: CGFloat, screenScale s: CGFloat, capImage: UIImage?) {
+    /// `faceOrigin`: the face's top-left inside the key view (the renderer's insets).
+    func layout(face: CGRect, faceOrigin o: CGPoint, unit: CGFloat, screenScale s: CGFloat, capImage: UIImage?) {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         self.unit = unit
         let b = host.bounds
-        origin = CGPoint(x: m + face.width / 2, y: m + face.height / 2)
+        origin = CGPoint(x: o.x + face.width / 2, y: o.y + face.height / 2)
         faceHalfW = face.width / 2
         under.frame = b
         mover.bounds = b
